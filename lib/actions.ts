@@ -1,0 +1,296 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { isValidPhone, normalizePhone } from "./phone";
+import { requestOtp, verifyOtp, type VerifyFailureReason } from "./otp";
+import {
+  createSession,
+  destroySession,
+  findOrCreateUser,
+  getCurrentUser,
+  requireUser,
+  setUserCity,
+} from "./session";
+import { getCityById } from "./cities";
+import { getCategoryById } from "./categories";
+import { CITY_COOKIE, GUEST_COOKIE, PERSISTENT_COOKIE_OPTS } from "./cookies";
+import { getMasterProfile, saveMasterProfile } from "./masters";
+import { createBooking, updateBookingStatus } from "./bookings";
+import { submitReview, type SubmitReviewError } from "./reviews";
+import { BOOKING_STATUSES, type BookingStatus } from "./db/schema";
+
+export type AuthErrorKind =
+  | "invalid_phone"
+  | "rate_limited"
+  | "send_failed"
+  | VerifyFailureReason;
+
+export interface AuthState {
+  screen: "phone" | "code";
+  phone: string;
+  error?: string;
+  errorKind?: AuthErrorKind;
+  devCode?: string;
+  codeExpiresAt?: number;
+  resendAvailableAt?: number;
+}
+
+const VERIFY_ERROR_MESSAGES: Record<VerifyFailureReason, string> = {
+  invalid_code: "Неверный код. Попробуйте ещё раз",
+  expired: "Срок действия кода истёк",
+  too_many_attempts: "Слишком много неверных попыток. Получите новый код",
+};
+
+const RATE_LIMIT_MESSAGE = "Слишком много запросов. Попробуйте позже";
+
+function redirectAfterAuth(city: string | null): never {
+  redirect(city ? "/home" : "/onboarding/city");
+}
+
+export async function authAction(prev: AuthState, formData: FormData): Promise<AuthState> {
+  const intent = formData.get("intent");
+
+  // First send: from the phone screen. A failure here keeps the user on
+  // the phone screen — they haven't seen a code screen yet.
+  if (intent === "request") {
+    const rawPhone = String(formData.get("phone") ?? "");
+    const phone = normalizePhone(rawPhone);
+    if (!isValidPhone(phone)) {
+      return {
+        screen: "phone",
+        phone: rawPhone,
+        error: "Введите номер в формате +7 7XX XXX XX XX",
+        errorKind: "invalid_phone",
+      };
+    }
+
+    try {
+      const result = await requestOtp(phone);
+      if (!result.ok) {
+        return {
+          screen: "phone",
+          phone,
+          error: RATE_LIMIT_MESSAGE,
+          errorKind: "rate_limited",
+        };
+      }
+      return {
+        screen: "code",
+        phone,
+        devCode: result.code,
+        codeExpiresAt: result.expiresAt,
+        resendAvailableAt: result.resendAvailableAt,
+      };
+    } catch {
+      return {
+        screen: "phone",
+        phone,
+        error: "Не удалось отправить код. Попробуйте ещё раз",
+        errorKind: "send_failed",
+      };
+    }
+  }
+
+  // Resend: user is already on the code screen and stays there either way —
+  // a rate limit here just extends the same countdown with an explanation.
+  // On failure the previous send's code/expiry are untouched server-side
+  // (requestOtp only rotates the code on success), so we keep showing them
+  // rather than dropping the demo banner while that code is still valid.
+  if (intent === "resend") {
+    const phone = String(formData.get("phone") ?? "");
+    try {
+      const result = await requestOtp(phone);
+      if (!result.ok) {
+        return {
+          ...prev,
+          screen: "code",
+          phone,
+          error: RATE_LIMIT_MESSAGE,
+          errorKind: "rate_limited",
+          resendAvailableAt: result.retryAt,
+        };
+      }
+      return {
+        screen: "code",
+        phone,
+        devCode: result.code,
+        codeExpiresAt: result.expiresAt,
+        resendAvailableAt: result.resendAvailableAt,
+      };
+    } catch {
+      return {
+        ...prev,
+        screen: "code",
+        phone,
+        error: "Не удалось отправить код. Попробуйте ещё раз",
+        errorKind: "send_failed",
+      };
+    }
+  }
+
+  if (intent === "back") {
+    return { screen: "phone", phone: prev.phone };
+  }
+
+  if (intent === "verify") {
+    const phone = String(formData.get("phone") ?? "");
+    const code = String(formData.get("code") ?? "").trim();
+    const result = await verifyOtp(phone, code);
+    if (!result.ok) {
+      return {
+        ...prev,
+        screen: "code",
+        phone,
+        error: VERIFY_ERROR_MESSAGES[result.reason],
+        errorKind: result.reason,
+      };
+    }
+
+    const user = await findOrCreateUser(phone);
+    await createSession(user.id);
+
+    // A guest who already picked a city and then logs in for real shouldn't
+    // be asked again — carry the guest-cookie city over to the new account,
+    // and clear the now-redundant guest markers.
+    const store = await cookies();
+    let city = user.city;
+    if (!city) {
+      const guestCity = store.get(CITY_COOKIE)?.value;
+      if (guestCity && getCityById(guestCity)) {
+        await setUserCity(user.id, guestCity);
+        city = guestCity;
+      }
+    }
+    store.delete(GUEST_COOKIE);
+    store.delete(CITY_COOKIE);
+
+    redirectAfterAuth(city);
+  }
+
+  return prev;
+}
+
+export async function continueAsGuestAction(): Promise<void> {
+  const store = await cookies();
+  store.set(GUEST_COOKIE, "1", PERSISTENT_COOKIE_OPTS);
+  const city = store.get(CITY_COOKIE)?.value;
+  redirect(city ? "/home" : "/onboarding/city");
+}
+
+export async function selectCityAction(formData: FormData): Promise<void> {
+  const cityId = String(formData.get("city") ?? "");
+  if (!getCityById(cityId)) redirect("/onboarding/city");
+
+  const user = await getCurrentUser();
+  if (user) {
+    await setUserCity(user.id, cityId);
+  } else {
+    const store = await cookies();
+    store.set(CITY_COOKIE, cityId, PERSISTENT_COOKIE_OPTS);
+  }
+  redirect("/home");
+}
+
+export async function logoutAction(): Promise<void> {
+  await destroySession();
+  redirect("/");
+}
+
+export async function exitGuestAction(): Promise<void> {
+  const store = await cookies();
+  store.delete(GUEST_COOKIE);
+  redirect("/");
+}
+
+export interface MasterOnboardingState {
+  error?: string;
+}
+
+export async function saveMasterProfileAction(
+  _prev: MasterOnboardingState,
+  formData: FormData
+): Promise<MasterOnboardingState> {
+  const user = await requireUser();
+
+  const categoryId = String(formData.get("categoryId") ?? "");
+  const city = String(formData.get("city") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const priceFrom = Number(formData.get("priceFrom"));
+  const priceTo = Number(formData.get("priceTo"));
+  const bio = String(formData.get("bio") ?? "").trim();
+
+  if (!getCategoryById(categoryId)) return { error: "Выберите категорию услуги" };
+  if (!getCityById(city)) return { error: "Выберите город" };
+  if (!name) return { error: "Укажите имя" };
+  if (!Number.isFinite(priceFrom) || !Number.isFinite(priceTo) || priceFrom <= 0 || priceTo <= 0) {
+    return { error: "Укажите цены числом больше нуля" };
+  }
+  if (priceFrom > priceTo) return { error: "Цена «от» не может быть больше цены «до»" };
+  if (bio.length < 10) return { error: "Опишите свои услуги подробнее (минимум 10 символов)" };
+
+  await saveMasterProfile(user.id, { categoryId, city, name, priceFrom, priceTo, bio });
+  redirect("/master/dashboard");
+}
+
+// Shared by master (accept/decline/complete) and client (cancel) booking
+// actions — updateBookingStatus() itself checks the actor owns the booking
+// before applying the transition, so a tampered bookingId can only target a
+// booking the caller has no rights over, never bypass ownership.
+export async function updateBookingStatusAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const nextStatus = String(formData.get("nextStatus") ?? "") as BookingStatus;
+  const path = String(formData.get("path") ?? "/master/dashboard");
+  if (!BOOKING_STATUSES.includes(nextStatus)) return;
+
+  await updateBookingStatus(bookingId, user.id, nextStatus);
+  revalidatePath(path);
+}
+
+export async function createBookingAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const masterId = String(formData.get("masterId") ?? "");
+
+  const profile = await getMasterProfile(masterId);
+  if (!profile || profile.userId === user.id) redirect("/home");
+
+  await createBooking(user.id, masterId);
+  redirect("/bookings");
+}
+
+export interface ReviewFormState {
+  error?: string;
+}
+
+const REVIEW_ERROR_MESSAGES: Record<SubmitReviewError, string> = {
+  not_found: "Заявка не найдена",
+  forbidden: "Это не ваша заявка",
+  not_completed: "Отзыв можно оставить только после выполнения заявки",
+  already_reviewed: "Вы уже оставили отзыв по этой заявке",
+};
+
+export async function submitReviewAction(
+  _prev: ReviewFormState,
+  formData: FormData
+): Promise<ReviewFormState> {
+  const user = await requireUser();
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const rating = Number(formData.get("rating"));
+  const comment = String(formData.get("comment") ?? "").trim();
+  const path = String(formData.get("path") ?? "/bookings");
+
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return { error: "Выберите оценку от 1 до 5 звёзд" };
+  }
+  if (comment.length < 5) {
+    return { error: "Напишите пару слов об услуге (минимум 5 символов)" };
+  }
+
+  const result = await submitReview(bookingId, user.id, rating, comment);
+  if (!result.ok) return { error: REVIEW_ERROR_MESSAGES[result.reason] };
+
+  revalidatePath(path);
+  return {};
+}
