@@ -42,8 +42,10 @@ jobs:
 
       - run: npm run lint
 
-      - run: npx tsc --noEmit
-
+      # `next build` runs its own full TypeScript check as part of the build
+      # (and needs to, since a standalone `tsc --noEmit` here would fail —
+      # Next's generated ambient types like `LayoutProps` don't exist until
+      # a build has run at least once).
       - run: npm run build
 
       - run: npm run db:migrate
