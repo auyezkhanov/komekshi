@@ -9,7 +9,10 @@ export default defineConfig({
     baseURL: process.env.BASE_URL || "http://localhost:3000",
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "mobile", use: { ...devices["Pixel 7"] } },
+  ],
   // Locally, reuse a `next dev` server you already have running (fast
   // iteration). In CI, the build already happened as its own workflow step
   // (clearer failure signal than burying a build error inside server
