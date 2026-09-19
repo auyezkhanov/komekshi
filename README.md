@@ -23,6 +23,10 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+### Environments
+
+Production, Preview, and local dev use **separate Neon branches** — Vercel's `development`/`preview` env vars point at a `development` branch, `production` at its own. Local `.env.local` should use the `development` branch's connection strings (`vercel env pull` fetches the right ones automatically) so local runs — including the Playwright suite — never touch or pollute the production database.
+
 ## Scripts
 
 | Script | What it does |
