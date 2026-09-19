@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Komekshi
 
-## Getting Started
+On-demand home-services marketplace for Kazakhstan (naimi.kz-style) — clients find and book vetted masters (cleaning, plumbing, electrical, etc.); masters manage incoming requests and build a public rating from reviews. See [PLAN.md](./PLAN.md) for the product plan, architecture decisions, and implementation log.
 
-First, run the development server:
+**Live:** https://naimi-web.vercel.app
+
+## Stack
+
+- [Next.js](https://nextjs.org) App Router + Server Actions (no separate API layer — see PLAN.md ADR-001)
+- [Neon](https://neon.tech) Postgres + [Drizzle ORM](https://orm.drizzle.team)
+- Tailwind CSS v4
+- Phone + OTP auth via a custom cookie session (no third-party auth provider; SMS is a demo on-screen code for now)
+- [Playwright](https://playwright.dev) for e2e tests, run in CI on every push/PR
+
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local   # fill in a Postgres connection string
+npm run db:migrate
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm run start` | Run a production build |
+| `npm run lint` | ESLint |
+| `npm run db:migrate` | Apply Drizzle migrations to `DATABASE_URL_UNPOOLED` |
+| `npm run test:e2e` | Run the Playwright suite (`tests/`) against a running app |
 
-## Learn More
+## Testing
 
-To learn more about Next.js, take a look at the following resources:
+`tests/` holds the persisted Playwright suite (auth, master onboarding, booking lifecycle, reviews/rating). CI (`.github/workflows/ci.yml`) runs lint, typecheck, build, and the full suite against a throwaway Postgres service container on every push and PR — it never touches the real Neon database and needs no secrets.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+To run it locally, point `DATABASE_URL`/`DATABASE_URL_UNPOOLED` at any Postgres (Neon dev branch or local), then:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run test:e2e
+```
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Local runs share whatever database you point at across repeated runs, so test fixtures (phone numbers, master names) are randomized per run rather than hardcoded — safe to run over and over without manual cleanup.
