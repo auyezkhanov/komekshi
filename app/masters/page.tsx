@@ -3,19 +3,27 @@ import { redirect } from "next/navigation";
 import { IconArrowLeft } from "@tabler/icons-react";
 import AppHeader from "@/components/AppHeader";
 import MasterCard from "@/components/MasterCard";
+import MasterFilters from "@/components/MasterFilters";
 import { getCategoryById } from "@/lib/categories";
 import { listMastersByCategory } from "@/lib/masters";
 
 export default async function MastersCatalogPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<{ category?: string; maxPrice?: string; minRating?: string }>;
 }) {
-  const { category: categoryId } = await searchParams;
+  const { category: categoryId, maxPrice, minRating } = await searchParams;
   const category = categoryId ? getCategoryById(categoryId) : undefined;
   if (!categoryId || !category) redirect("/home");
 
-  const masters = await listMastersByCategory(categoryId);
+  const maxPriceNum = maxPrice ? Number(maxPrice) : undefined;
+  const minRatingNum = minRating ? Number(minRating) : undefined;
+  const hasFilters = Boolean(maxPriceNum || minRatingNum);
+
+  const masters = await listMastersByCategory(categoryId, {
+    maxPrice: Number.isFinite(maxPriceNum) ? maxPriceNum : undefined,
+    minRating: Number.isFinite(minRatingNum) ? minRatingNum : undefined,
+  });
 
   return (
     <div className="min-h-screen bg-paper" style={{ minHeight: "100svh" }}>
@@ -30,8 +38,10 @@ export default async function MastersCatalogPage({
           {category.name}
         </h1>
         <p className="mt-2 text-sm text-ink-500">
-          {masters.length > 0 ? `Мастеров найдено: ${masters.length}` : "Мастеров пока нет"}
+          {masters.length > 0 ? `Мастеров найдено: ${masters.length}` : "Мастеров не найдено"}
         </p>
+
+        <MasterFilters categoryId={categoryId} maxPrice={maxPrice} minRating={minRating} />
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {masters.map((m) => (
@@ -39,7 +49,17 @@ export default async function MastersCatalogPage({
           ))}
           {masters.length === 0 && (
             <p className="col-span-full py-10 text-center text-sm text-ink-400">
-              В этой категории пока нет мастеров — загляните позже.
+              {hasFilters ? (
+                <>
+                  Под эти фильтры мастеров не нашлось —{" "}
+                  <Link href={`/masters?category=${categoryId}`} className="font-medium text-brand-700 hover:text-brand-800">
+                    сбросить фильтры
+                  </Link>
+                  .
+                </>
+              ) : (
+                "В этой категории пока нет мастеров — загляните позже."
+              )}
             </p>
           )}
         </div>
