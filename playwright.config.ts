@@ -3,6 +3,11 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
+  // Local runs hit a real remote Neon branch (real network latency per
+  // query), unlike CI's local zero-latency Postgres container — too many
+  // parallel workers there queue up round trips and start timing out tests
+  // that are otherwise fine. Cap it locally; CI keeps its own default.
+  workers: process.env.CI ? undefined : 3,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
