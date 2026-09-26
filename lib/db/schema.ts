@@ -61,6 +61,9 @@ export const masterProfiles = pgTable(
     bio: text("bio").notNull(),
     ratingSum: integer("rating_sum").notNull().default(0),
     ratingCount: integer("rating_count").notNull().default(0),
+    // Showcase profiles seeded by scripts/seed-demo.mjs: labelled in the UI
+    // and not bookable, so a visitor never waits on a master who isn't real.
+    isDemo: boolean("is_demo").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("master_profiles_category_idx").on(table.categoryId)]

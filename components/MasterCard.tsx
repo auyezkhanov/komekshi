@@ -20,7 +20,16 @@ export default function MasterCard({ master, showCategory = false }: { master: M
         <div className="flex items-start gap-3.5">
           <Avatar name={master.name} photoId={master.avatarId} size="md" />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-lg font-bold text-ink-900 group-hover:text-brand-700">{master.name}</p>
+            <p className="flex items-center gap-2">
+              <span className="truncate font-display text-lg font-bold text-ink-900 group-hover:text-brand-700">
+                {master.name}
+              </span>
+              {master.isDemo && (
+                <span className="shrink-0 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink-600">
+                  Демо
+                </span>
+              )}
+            </p>
             {master.rating ? (
               <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-700">
                 <IconStarFilled size={14} className="text-warn-500" aria-hidden />

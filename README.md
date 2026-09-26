@@ -57,6 +57,17 @@ Production uses its own Neon branch via Vercel's `production` env vars.
 | `npm run db:migrate` | Apply Drizzle migrations to `DATABASE_URL_UNPOOLED` |
 | `npm run test:e2e` | Run the Playwright suite (`tests/`) against a running app |
 
+## Demo data
+
+An empty catalog doesn't show much, so `scripts/seed-demo.mjs` creates ten clearly-labelled **showcase masters** (one or two per category, with sample reviews and illustrated "work photos"):
+
+```bash
+node scripts/seed-demo.mjs            # (re)create — safe to run repeatedly
+node scripts/seed-demo.mjs --remove   # delete every demo account, profile, review and photo
+```
+
+It uses `DATABASE_URL_UNPOOLED` from the environment. Demo profiles are flagged `is_demo`: they carry a «Демо» badge and a banner saying the master and reviews are fictional, and they can't be booked. Their accounts use `demo-…` identifiers that the phone login can never produce, so nobody can sign in as one. Remove them once real masters join.
+
 ## Testing
 
 `tests/` holds the persisted Playwright suite (auth, master onboarding, booking lifecycle, reviews/rating). CI (`.github/workflows/ci.yml`) runs lint, typecheck, build, and the full suite against a throwaway Postgres service container on every push and PR — it never touches the real Neon database and needs no secrets.

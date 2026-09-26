@@ -19,7 +19,7 @@ export function CatalogSkeleton() {
     <Shell>
       <Skeleton className="h-4 w-28" />
       <div className="mt-4 flex items-center gap-3.5">
-        <Skeleton className="h-14 w-14 rounded-2xl" />
+        <Skeleton className="h-14 w-14 rounded-2xl!" />
         <div className="space-y-2">
           <Skeleton className="h-8 w-56" />
           <Skeleton className="h-4 w-32" />
@@ -30,7 +30,7 @@ export function CatalogSkeleton() {
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="rounded-2xl border border-ink-100 bg-white p-5">
             <div className="flex gap-3.5">
-              <Skeleton className="h-14 w-14 rounded-full" />
+              <Skeleton className="h-14 w-14 rounded-full!" />
               <div className="flex-1 space-y-2">
                 <Skeleton className="h-5 w-3/4" />
                 <Skeleton className="h-4 w-1/2" />
@@ -52,7 +52,7 @@ export function ProfileSkeleton() {
       <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="rounded-2xl border border-ink-100 bg-white p-6 sm:p-8">
           <div className="flex items-center gap-5">
-            <Skeleton className="h-28 w-28 rounded-full" />
+            <Skeleton className="h-28 w-28 rounded-full!" />
             <div className="flex-1 space-y-3">
               <Skeleton className="h-8 w-2/3" />
               <Skeleton className="h-5 w-1/2" />

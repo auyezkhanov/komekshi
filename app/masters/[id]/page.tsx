@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { IconArrowLeft, IconCalendar, IconMapPin, IconMessageCircle, IconStarFilled } from "@tabler/icons-react";
+import {
+  IconArrowLeft,
+  IconCalendar,
+  IconInfoCircle,
+  IconMapPin,
+  IconMessageCircle,
+  IconStarFilled,
+} from "@tabler/icons-react";
 import AppHeader from "@/components/AppHeader";
 import Avatar from "@/components/Avatar";
 import WorkGallery from "@/components/WorkGallery";
@@ -44,6 +51,16 @@ export default async function MasterProfilePage({ params }: { params: Promise<{ 
             <IconArrowLeft size={16} stroke={2} />
             {category.name}
           </Link>
+        )}
+
+        {profile.isDemo && (
+          <div className="mt-4 flex gap-3 rounded-2xl border border-warn-500/40 bg-warn-500/10 p-4 text-sm text-ink-800">
+            <IconInfoCircle size={20} stroke={1.75} className="mt-0.5 shrink-0 text-warn-700" />
+            <p>
+              <span className="font-semibold">Демо-анкета.</span> Это пример того, как выглядит профиль мастера на
+              Komekshi: мастер, фото и отзывы вымышлены, заявку отправить нельзя.
+            </p>
+          </div>
         )}
 
         <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
@@ -116,7 +133,9 @@ export default async function MasterProfilePage({ params }: { params: Promise<{ 
                       <span className="text-xs text-ink-500">{formatDate(r.createdAt)}</span>
                     </div>
                     <p className="mt-2 text-sm leading-relaxed text-ink-700">{r.comment}</p>
-                    <p className="mt-2 text-xs text-ink-500">Клиент {maskPhoneForDisplay(r.clientPhone)}</p>
+                    <p className="mt-2 text-xs text-ink-500">
+                      {profile.isDemo ? "Пример отзыва" : `Клиент ${maskPhoneForDisplay(r.clientPhone)}`}
+                    </p>
                   </Card>
                 ))}
               </div>
@@ -132,7 +151,11 @@ export default async function MasterProfilePage({ params }: { params: Promise<{ 
             <p className="mt-1 text-xs text-ink-500">Точную цену мастер назовёт после уточнения задачи.</p>
 
             <div className="mt-6 border-t border-ink-100 pt-6">
-              {isSelf ? (
+              {profile.isDemo ? (
+                <p className="text-sm text-ink-500">
+                  Это демо-анкета — заявки к ней не принимаются. Настоящих мастеров этой категории ищите в каталоге.
+                </p>
+              ) : isSelf ? (
                 <div className="flex flex-col gap-3">
                   <p className="text-sm text-ink-500">Это ваш собственный профиль мастера.</p>
                   <LinkButton href="/master/dashboard" variant="ghost" className="w-full py-2.5 text-sm">

@@ -270,6 +270,8 @@ export async function createBookingAction(formData: FormData): Promise<void> {
 
   const profile = await getMasterProfile(masterId);
   if (!profile || profile.userId === user.id) redirect("/home");
+  // Showcase profiles aren't real people — nobody would ever answer.
+  if (profile.isDemo) redirect(`/masters/${masterId}`);
 
   await createBooking(user.id, masterId, note || null);
   redirect("/bookings");

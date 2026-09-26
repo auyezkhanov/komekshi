@@ -43,10 +43,21 @@ export interface MasterFilters {
   minRating?: number;
 }
 
+// Ranking uses a Bayesian average: a plain mean would put one lucky 5.0
+// above thirty reviews at 4.8. Each master starts with PRIOR_WEIGHT
+// imaginary reviews at PRIOR_MEAN, which real reviews gradually outweigh.
+// (The rating shown on screen stays the plain mean.)
+const PRIOR_MEAN = 4;
+const PRIOR_WEIGHT = 3;
+function rankScore(m: MasterProfile): number {
+  if (m.ratingCount === 0) return -1; // unrated sink below everyone rated
+  return (m.ratingSum + PRIOR_MEAN * PRIOR_WEIGHT) / (m.ratingCount + PRIOR_WEIGHT);
+}
+
 function withRatings(rows: (MasterProfile & { avatarId: string | null })[]): MasterWithRating[] {
   return rows
     .map((m) => ({ ...m, rating: m.ratingCount > 0 ? m.ratingSum / m.ratingCount : null }))
-    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+    .sort((a, b) => rankScore(b) - rankScore(a));
 }
 
 // Avatar id only — the image bytes are served separately from /photos/[id].
@@ -59,7 +70,7 @@ function selectMastersWithAvatar(where: SQL | undefined) {
     .orderBy(desc(masterProfiles.createdAt));
 }
 
-// Best-rated first; ties (including everyone without reviews) newest first.
+// Best-rated first (see rankScore); ties, including everyone unrated, newest first.
 export async function listMastersByCategory(
   categoryId: string,
   filters: MasterFilters = {}
