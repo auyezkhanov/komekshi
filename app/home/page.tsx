@@ -1,9 +1,11 @@
 import { IconPlus } from "@tabler/icons-react";
 import AppHeader from "@/components/AppHeader";
 import CategoryBrowser from "@/components/CategoryBrowser";
+import MasterCard from "@/components/MasterCard";
 import { Card, LinkButton } from "@/components/ui";
-import { getCurrentUser } from "@/lib/session";
-import { getMasterProfile } from "@/lib/masters";
+import { getCurrentUser, getViewerCity } from "@/lib/session";
+import { countMastersByCategory, getMasterProfile, listTopMasters } from "@/lib/masters";
+import { getCityById } from "@/lib/cities";
 
 const FAQ = [
   {
@@ -12,7 +14,7 @@ const FAQ = [
   },
   {
     q: "Как выбрать хорошего мастера?",
-    a: "У каждого мастера будет анкета с отзывами и рейтингом от предыдущих клиентов — смотрите на них перед тем, как договориться о работе.",
+    a: "У каждого мастера есть анкета с фото работ, отзывами и рейтингом от предыдущих клиентов — смотрите на них перед тем, как договориться о работе.",
   },
   {
     q: "Что если работа выполнена плохо?",
@@ -25,14 +27,20 @@ const FAQ = [
 ];
 
 const STEPS = [
-  ["Опишите, что нужно", "Выберите категорию услуги или коротко опишите задачу."],
-  ["Мастера откликаются", "Вы увидите предложения от специалистов рядом с вами."],
-  ["Договоритесь напрямую", "Обсудите детали и оплату лично с мастером — без посредников."],
+  ["Выберите мастера", "Откройте категорию и сравните мастеров своего города по отзывам, фото работ и ценам."],
+  ["Отправьте заявку", "Коротко опишите задачу — мастер увидит её в своём кабинете и примет заказ."],
+  ["Договоритесь напрямую", "Мастер позвонит вам, чтобы обсудить детали и оплату — без посредников и комиссий."],
 ];
 
 export default async function HomePage() {
   const user = await getCurrentUser();
-  const masterProfile = user ? await getMasterProfile(user.id) : null;
+  const cityId = await getViewerCity();
+  const city = cityId ? getCityById(cityId) : undefined;
+  const [masterProfile, counts, topMasters] = await Promise.all([
+    user ? getMasterProfile(user.id) : null,
+    countMastersByCategory(city?.id),
+    listTopMasters(city?.id),
+  ]);
   const showMasterCta = user && !masterProfile;
 
   return (
@@ -52,12 +60,27 @@ export default async function HomePage() {
           </p>
 
           <div className="mt-8">
-            <CategoryBrowser />
-            <p className="mt-4 text-xs text-ink-400">
-              Список категорий и цены «от» — ориентировочные. Нажмите на категорию, чтобы увидеть мастеров.
+            <CategoryBrowser counts={counts} />
+            <p className="mt-4 text-xs text-ink-500">
+              Цены «от» — ориентир по рынку{city ? `, число мастеров — в городе ${city.name}` : ""}. Нажмите на
+              категорию, чтобы увидеть мастеров.
             </p>
           </div>
         </section>
+
+        {topMasters.length > 0 && (
+          <section className="mt-16 sm:mt-20">
+            <h2 className="font-display text-2xl font-bold text-ink-900">
+              Лучшие мастера{city ? ` в городе ${city.name}` : ""}
+            </h2>
+            <p className="mt-2 text-sm text-ink-500">По оценкам клиентов, которые уже воспользовались услугами.</p>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {topMasters.map((m) => (
+                <MasterCard key={m.userId} master={m} showCategory />
+              ))}
+            </div>
+          </section>
+        )}
 
         {showMasterCta && (
           <section className="mt-16 sm:mt-20">
@@ -120,7 +143,7 @@ export default async function HomePage() {
               <details key={q} className="group p-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium text-ink-900 marker:content-none [&::-webkit-details-marker]:hidden">
                   {q}
-                  <span className="shrink-0 text-ink-400 transition-transform group-open:rotate-45">
+                  <span className="shrink-0 text-ink-500 transition-transform group-open:rotate-45">
                     <IconPlus size={18} stroke={2} />
                   </span>
                 </summary>
@@ -131,7 +154,7 @@ export default async function HomePage() {
         </section>
       </main>
 
-      <footer className="mt-16 border-t border-ink-100 py-8 text-center text-xs text-ink-400">
+      <footer className="mt-16 border-t border-ink-100 py-8 text-center text-xs text-ink-500">
         © {new Date().getFullYear()} Komekshi
       </footer>
     </div>

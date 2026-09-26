@@ -1,5 +1,5 @@
 import { randomInt } from "crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "./db/client";
 import { otps } from "./db/schema";
 import { CODE_LENGTH } from "./constants";
@@ -86,13 +86,17 @@ export async function verifyOtp(
   if (Date.now() > record.expiresAt.getTime()) return { ok: false, reason: "expired" };
 
   if (record.code !== code) {
-    const attempts = record.attempts + 1;
-    if (attempts >= MAX_ATTEMPTS) {
-      await db.update(otps).set({ attempts, blocked: true }).where(eq(otps.phone, phone));
-      return { ok: false, reason: "too_many_attempts" };
-    }
-    await db.update(otps).set({ attempts }).where(eq(otps.phone, phone));
-    return { ok: false, reason: "invalid_code" };
+    // Increment in SQL, not `record.attempts + 1` in JS: parallel guesses
+    // would otherwise all read the same count and slip past MAX_ATTEMPTS.
+    const [updated] = await db
+      .update(otps)
+      .set({
+        attempts: sql`${otps.attempts} + 1`,
+        blocked: sql`${otps.attempts} + 1 >= ${MAX_ATTEMPTS}`,
+      })
+      .where(eq(otps.phone, phone))
+      .returning({ blocked: otps.blocked });
+    return { ok: false, reason: updated?.blocked ? "too_many_attempts" : "invalid_code" };
   }
 
   await db.delete(otps).where(eq(otps.phone, phone));

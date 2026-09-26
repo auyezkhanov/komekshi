@@ -24,29 +24,30 @@ export async function submitReview(
   if (booking.clientId !== clientId) return { ok: false, reason: "forbidden" };
   if (booking.status !== "completed") return { ok: false, reason: "not_completed" };
 
-  const [existing] = await db.select({ id: reviews.id }).from(reviews).where(eq(reviews.bookingId, bookingId)).limit(1);
-  if (existing) return { ok: false, reason: "already_reviewed" };
+  // The review row and the denormalized rating move together or not at all.
+  // ON CONFLICT on the unique booking_id makes a double-submit (two tabs, a
+  // double click) a clean "already reviewed" instead of an unhandled error.
+  const inserted = await db.transaction(async (tx) => {
+    const rows = await tx
+      .insert(reviews)
+      .values({ id: randomUUID(), bookingId, masterId: booking.masterId, clientId, rating, comment })
+      .onConflictDoNothing({ target: reviews.bookingId })
+      .returning({ id: reviews.id });
+    if (rows.length === 0) return false;
 
-  await db.insert(reviews).values({
-    id: randomUUID(),
-    bookingId,
-    masterId: booking.masterId,
-    clientId,
-    rating,
-    comment,
+    // Single SQL expression, not read-then-write — safe under concurrent
+    // reviews for the same master.
+    await tx
+      .update(masterProfiles)
+      .set({
+        ratingSum: sql`${masterProfiles.ratingSum} + ${rating}`,
+        ratingCount: sql`${masterProfiles.ratingCount} + 1`,
+      })
+      .where(eq(masterProfiles.userId, booking.masterId));
+    return true;
   });
 
-  // Single SQL expression, not read-then-write — safe under concurrent
-  // reviews for the same master (unlike a naive `current + 1` in JS).
-  await db
-    .update(masterProfiles)
-    .set({
-      ratingSum: sql`${masterProfiles.ratingSum} + ${rating}`,
-      ratingCount: sql`${masterProfiles.ratingCount} + 1`,
-    })
-    .where(eq(masterProfiles.userId, booking.masterId));
-
-  return { ok: true };
+  return inserted ? { ok: true } : { ok: false, reason: "already_reviewed" };
 }
 
 export async function getReviewsForMaster(masterId: string): Promise<ReviewWithClient[]> {

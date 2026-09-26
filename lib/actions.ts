@@ -20,6 +20,17 @@ import { getMasterProfile, saveMasterProfile } from "./masters";
 import { createBooking, updateBookingStatus } from "./bookings";
 import { submitReview, type SubmitReviewError } from "./reviews";
 import { BOOKING_STATUSES, type BookingStatus } from "./db/schema";
+import { BIO_MAX, BOOKING_NOTE_MAX, COMMENT_MAX, MAX_PRICE, NAME_MAX } from "./constants";
+import { deletePhoto, MAX_WORK_PHOTOS, savePhoto, type SavePhotoError } from "./photos";
+import { PHOTO_KINDS, type PhotoKind } from "./db/schema";
+
+// Form-supplied revalidation targets are client-controlled — only accept the
+// pages that actually render booking lists.
+const REVALIDATE_PATHS = ["/master/dashboard", "/bookings"] as const;
+function safePath(raw: FormDataEntryValue | null, fallback: (typeof REVALIDATE_PATHS)[number]) {
+  const value = String(raw ?? "");
+  return (REVALIDATE_PATHS as readonly string[]).includes(value) ? value : fallback;
+}
 
 export type AuthErrorKind =
   | "invalid_phone"
@@ -224,11 +235,14 @@ export async function saveMasterProfileAction(
   if (!getCategoryById(categoryId)) return { error: "Выберите категорию услуги" };
   if (!getCityById(city)) return { error: "Выберите город" };
   if (!name) return { error: "Укажите имя" };
-  if (!Number.isFinite(priceFrom) || !Number.isFinite(priceTo) || priceFrom <= 0 || priceTo <= 0) {
-    return { error: "Укажите цены числом больше нуля" };
+  if (name.length > NAME_MAX) return { error: `Имя слишком длинное (до ${NAME_MAX} символов)` };
+  const validPrice = (p: number) => Number.isInteger(p) && p > 0 && p <= MAX_PRICE;
+  if (!validPrice(priceFrom) || !validPrice(priceTo)) {
+    return { error: `Укажите цены целым числом от 1 до ${MAX_PRICE.toLocaleString("ru-RU")} ₸` };
   }
   if (priceFrom > priceTo) return { error: "Цена «от» не может быть больше цены «до»" };
   if (bio.length < 10) return { error: "Опишите свои услуги подробнее (минимум 10 символов)" };
+  if (bio.length > BIO_MAX) return { error: `Описание слишком длинное (до ${BIO_MAX} символов)` };
 
   await saveMasterProfile(user.id, { categoryId, city, name, priceFrom, priceTo, bio });
   redirect("/master/dashboard");
@@ -242,7 +256,7 @@ export async function updateBookingStatusAction(formData: FormData): Promise<voi
   const user = await requireUser();
   const bookingId = String(formData.get("bookingId") ?? "");
   const nextStatus = String(formData.get("nextStatus") ?? "") as BookingStatus;
-  const path = String(formData.get("path") ?? "/master/dashboard");
+  const path = safePath(formData.get("path"), "/master/dashboard");
   if (!BOOKING_STATUSES.includes(nextStatus)) return;
 
   await updateBookingStatus(bookingId, user.id, nextStatus);
@@ -252,11 +266,12 @@ export async function updateBookingStatusAction(formData: FormData): Promise<voi
 export async function createBookingAction(formData: FormData): Promise<void> {
   const user = await requireUser();
   const masterId = String(formData.get("masterId") ?? "");
+  const note = String(formData.get("note") ?? "").trim().slice(0, BOOKING_NOTE_MAX);
 
   const profile = await getMasterProfile(masterId);
   if (!profile || profile.userId === user.id) redirect("/home");
 
-  await createBooking(user.id, masterId);
+  await createBooking(user.id, masterId, note || null);
   redirect("/bookings");
 }
 
@@ -279,7 +294,7 @@ export async function submitReviewAction(
   const bookingId = String(formData.get("bookingId") ?? "");
   const rating = Number(formData.get("rating"));
   const comment = String(formData.get("comment") ?? "").trim();
-  const path = String(formData.get("path") ?? "/bookings");
+  const path = safePath(formData.get("path"), "/bookings");
 
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
     return { error: "Выберите оценку от 1 до 5 звёзд" };
@@ -287,10 +302,53 @@ export async function submitReviewAction(
   if (comment.length < 5) {
     return { error: "Напишите пару слов об услуге (минимум 5 символов)" };
   }
+  if (comment.length > COMMENT_MAX) {
+    return { error: `Отзыв слишком длинный (до ${COMMENT_MAX} символов)` };
+  }
 
   const result = await submitReview(bookingId, user.id, rating, comment);
   if (!result.ok) return { error: REVIEW_ERROR_MESSAGES[result.reason] };
 
   revalidatePath(path);
   return {};
+}
+
+export interface PhotoUploadState {
+  error?: string;
+  // Bumped on every successful upload so the client can reset its picker.
+  uploadedAt?: number;
+}
+
+const PHOTO_ERROR_MESSAGES: Record<SavePhotoError, string> = {
+  too_large: "Фото слишком большое — попробуйте другое",
+  not_an_image: "Загрузите фото в формате JPG, PNG или WebP",
+  too_many: `Можно добавить до ${MAX_WORK_PHOTOS} фото работ`,
+};
+
+export async function uploadPhotoAction(
+  _prev: PhotoUploadState,
+  formData: FormData
+): Promise<PhotoUploadState> {
+  const user = await requireUser();
+  const profile = await getMasterProfile(user.id);
+  if (!profile) return { error: "Сначала заполните анкету мастера" };
+
+  const kind = String(formData.get("kind") ?? "") as PhotoKind;
+  if (!PHOTO_KINDS.includes(kind)) return { error: "Неизвестный тип фото" };
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Выберите фото" };
+
+  const result = await savePhoto(user.id, kind, Buffer.from(await file.arrayBuffer()));
+  if (!result.ok) return { error: PHOTO_ERROR_MESSAGES[result.reason] };
+
+  revalidatePath("/master/dashboard");
+  revalidatePath(`/masters/${user.id}`);
+  return { uploadedAt: Date.now() };
+}
+
+export async function deletePhotoAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  await deletePhoto(String(formData.get("photoId") ?? ""), user.id);
+  revalidatePath("/master/dashboard");
+  revalidatePath(`/masters/${user.id}`);
 }

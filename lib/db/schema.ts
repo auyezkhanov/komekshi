@@ -1,4 +1,21 @@
-import { boolean, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  customType,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType() {
+    return "bytea";
+  },
+});
 
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
@@ -63,6 +80,8 @@ export const bookings = pgTable(
       .notNull()
       .references(() => masterProfiles.userId, { onDelete: "cascade" }),
     status: text("status").notNull().default("pending").$type<BookingStatus>(),
+    // What the client needs done, written when requesting the service.
+    note: text("note"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -89,4 +108,30 @@ export const reviews = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("reviews_master_idx").on(table.masterId)]
+);
+
+export const PHOTO_KINDS = ["avatar", "work"] as const;
+export type PhotoKind = (typeof PHOTO_KINDS)[number];
+
+// Images live in Postgres rather than an object store: zero new services on
+// a zero budget, works in CI's throwaway database with no secrets, and
+// cascades away with the master. Photos are resized client-side (~100 KB)
+// and served from /photos/[id] with immutable caching, so moving to Vercel
+// Blob later only changes that route. See PLAN.md ADR-004.
+export const masterPhotos = pgTable(
+  "master_photos",
+  {
+    id: text("id").primaryKey(),
+    masterId: text("master_id")
+      .notNull()
+      .references(() => masterProfiles.userId, { onDelete: "cascade" }),
+    kind: text("kind").notNull().$type<PhotoKind>(),
+    contentType: text("content_type").notNull(),
+    data: bytea("data").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("master_photos_master_idx").on(table.masterId),
+    uniqueIndex("master_photos_one_avatar_idx").on(table.masterId).where(sql`${table.kind} = 'avatar'`),
+  ]
 );

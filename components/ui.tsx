@@ -17,7 +17,7 @@ const BUTTON_BASE =
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-brand-600 text-white hover:bg-brand-700 focus-visible:outline-brand-600",
   ghost: "bg-ink-100 text-ink-800 hover:bg-ink-200 focus-visible:outline-ink-400",
-  danger: "bg-white text-danger-500 border border-danger-500/40 hover:bg-danger-500/5 focus-visible:outline-danger-500",
+  danger: "bg-white text-danger-600 border border-danger-500/40 hover:bg-danger-500/5 focus-visible:outline-danger-500",
 };
 
 export function Button({
@@ -78,9 +78,9 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 export function Badge({ children, tone = "brand" }: { children: ReactNode; tone?: "brand" | "warn" | "ink" | "danger" }) {
   const tones = {
     brand: "bg-brand-50 text-brand-700",
-    warn: "bg-warn-500/15 text-warn-500",
+    warn: "bg-warn-500/15 text-warn-700",
     ink: "bg-ink-100 text-ink-600",
-    danger: "bg-danger-500/10 text-danger-500",
+    danger: "bg-danger-500/10 text-danger-600",
   };
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${tones[tone]}`}>
@@ -92,8 +92,22 @@ export function Badge({ children, tone = "brand" }: { children: ReactNode; tone?
 export function ErrorText({ children, id }: { children?: ReactNode; id?: string }) {
   if (!children) return null;
   return (
-    <p id={id} role="alert" className="mt-2 text-sm font-medium text-danger-500">
+    <p id={id} role="alert" className="mt-2 text-sm font-medium text-danger-600">
       {children}
     </p>
+  );
+}
+
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div aria-hidden className={`animate-pulse rounded-xl bg-ink-100 ${className}`} />;
+}
+
+// Page-level section heading with an optional counter, used across cabinets.
+export function SectionTitle({ children, count }: { children: ReactNode; count?: number }) {
+  return (
+    <h2 className="flex items-baseline gap-2 font-display text-xl font-bold text-ink-900">
+      {children}
+      {count !== undefined && count > 0 && <span className="text-base font-semibold text-brand-600">{count}</span>}
+    </h2>
   );
 }

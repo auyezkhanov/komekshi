@@ -1,6 +1,6 @@
-import { and, desc, eq, lte } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, gt, lte, type SQL } from "drizzle-orm";
 import { db } from "./db/client";
-import { masterProfiles } from "./db/schema";
+import { masterPhotos, masterProfiles } from "./db/schema";
 import type { MasterProfile } from "./types";
 
 export interface MasterProfileInput {
@@ -29,9 +29,13 @@ export async function getMasterProfile(userId: string): Promise<MasterProfile | 
 
 export interface MasterWithRating extends MasterProfile {
   rating: number | null;
+  avatarId: string | null;
 }
 
 export interface MasterFilters {
+  // The viewer's city — a client in Astana shouldn't be offered Almaty masters.
+  // Undefined means "no city chosen yet": show everyone.
+  city?: string;
   // Masters whose starting price fits this budget.
   maxPrice?: number;
   // Rating is denormalized (ratingSum/ratingCount), so it's filtered in JS
@@ -39,20 +43,48 @@ export interface MasterFilters {
   minRating?: number;
 }
 
+function withRatings(rows: (MasterProfile & { avatarId: string | null })[]): MasterWithRating[] {
+  return rows
+    .map((m) => ({ ...m, rating: m.ratingCount > 0 ? m.ratingSum / m.ratingCount : null }))
+    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+}
+
+// Avatar id only — the image bytes are served separately from /photos/[id].
+function selectMastersWithAvatar(where: SQL | undefined) {
+  return db
+    .select({ ...getTableColumns(masterProfiles), avatarId: masterPhotos.id })
+    .from(masterProfiles)
+    .leftJoin(masterPhotos, and(eq(masterPhotos.masterId, masterProfiles.userId), eq(masterPhotos.kind, "avatar")))
+    .where(where)
+    .orderBy(desc(masterProfiles.createdAt));
+}
+
+// Best-rated first; ties (including everyone without reviews) newest first.
 export async function listMastersByCategory(
   categoryId: string,
   filters: MasterFilters = {}
 ): Promise<MasterWithRating[]> {
   const conditions = [eq(masterProfiles.categoryId, categoryId)];
+  if (filters.city) conditions.push(eq(masterProfiles.city, filters.city));
   if (filters.maxPrice !== undefined) conditions.push(lte(masterProfiles.priceFrom, filters.maxPrice));
 
-  const rows = await db
-    .select()
-    .from(masterProfiles)
-    .where(and(...conditions))
-    .orderBy(desc(masterProfiles.createdAt));
+  const masters = withRatings(await selectMastersWithAvatar(and(...conditions)));
+  if (filters.minRating === undefined) return masters;
+  return masters.filter((m) => (m.rating ?? 0) >= filters.minRating!);
+}
 
-  const withRating = rows.map((m) => ({ ...m, rating: m.ratingCount > 0 ? m.ratingSum / m.ratingCount : null }));
-  if (filters.minRating === undefined) return withRating;
-  return withRating.filter((m) => (m.rating ?? 0) >= filters.minRating!);
+// Home page showcase: masters in the viewer's city who already have reviews.
+export async function listTopMasters(city: string | undefined, limit = 6): Promise<MasterWithRating[]> {
+  const conditions = [gt(masterProfiles.ratingCount, 0)];
+  if (city) conditions.push(eq(masterProfiles.city, city));
+  return withRatings(await selectMastersWithAvatar(and(...conditions))).slice(0, limit);
+}
+
+export async function countMastersByCategory(city: string | undefined): Promise<Record<string, number>> {
+  const rows = await db
+    .select({ categoryId: masterProfiles.categoryId, n: count() })
+    .from(masterProfiles)
+    .where(city ? eq(masterProfiles.city, city) : undefined)
+    .groupBy(masterProfiles.categoryId);
+  return Object.fromEntries(rows.map((r) => [r.categoryId, r.n]));
 }

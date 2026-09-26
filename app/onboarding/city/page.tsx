@@ -1,17 +1,18 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import CityPicker from "@/components/CityPicker";
-import { getCurrentUser } from "@/lib/session";
-import { CITY_COOKIE } from "@/lib/cookies";
+import { getViewerCity } from "@/lib/session";
 
-export default async function CityOnboardingPage() {
-  const user = await getCurrentUser();
-  const store = await cookies();
-  const alreadyHasCity = user ? !!user.city : !!store.get(CITY_COOKIE)?.value;
+export default async function CityOnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ change?: string }>;
+}) {
+  const { change } = await searchParams;
+  const currentCity = await getViewerCity();
 
-  if (alreadyHasCity) {
-    redirect("/home");
-  }
+  // First-time onboarding skips straight past once a city is set; an
+  // explicit "change city" link (?change=1) lets people pick again.
+  if (currentCity && !change) redirect("/home");
 
-  return <CityPicker />;
+  return <CityPicker initialCity={change ? currentCity : undefined} />;
 }

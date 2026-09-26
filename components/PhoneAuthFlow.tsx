@@ -187,7 +187,7 @@ export default function PhoneAuthFlow() {
 
               <div className="mt-6 text-center text-sm">
                 {resendSecondsLeft > 0 ? (
-                  <span className="text-ink-400">
+                  <span className="text-ink-500">
                     Отправить код повторно через{" "}
                     <span className="font-mono tabular-nums">{formatCountdown(resendSecondsLeft)}</span>
                   </span>

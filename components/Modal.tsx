@@ -11,6 +11,7 @@ export function Modal({
   titleId,
   children,
   returnFocusRef,
+  size = "sm",
 }: {
   open: boolean;
   onClose: () => void;
@@ -21,6 +22,7 @@ export function Modal({
   // <body> as part of native form-submit handling, before any JS (including
   // preventDefault() in onSubmit) runs, so the caller has to say explicitly.
   returnFocusRef?: RefObject<HTMLElement | null>;
+  size?: "sm" | "lg";
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -80,7 +82,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl motion-safe:animate-[modal-pop_.15s_ease-out]"
+        className={`relative w-full ${size === "lg" ? "max-w-3xl" : "max-w-sm"} rounded-2xl bg-white p-6 shadow-xl motion-safe:animate-[modal-pop_.15s_ease-out]`}
       >
         {children}
       </div>

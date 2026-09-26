@@ -41,15 +41,15 @@ test("review flow: form appears after completion, rating propagates everywhere",
   await expect(client.locator('textarea[name="comment"]')).toHaveCount(0);
 
   await client.goto("/masters?category=childcare");
-  // Scope to this master's own card — "5.0 (1)" alone isn't unique against
+  // Scope to this master's own card — the rating text alone isn't unique against
   // masters left over from previous local runs against the shared dev DB.
-  await expect(client.locator("a", { hasText: masterName })).toContainText("5.0 (1)");
+  await expect(client.locator("a", { hasText: masterName })).toContainText(/5\.0\s*·\s*1 отзыв/);
 
   await client.click(`text=${masterName}`);
   await expect(client.getByText(comment)).toBeVisible();
 
   await master.reload();
-  await expect(master.getByText("5.0 (1)")).toBeVisible();
+  await expect(master.getByText("· 1 отзыв")).toBeVisible();
 
   await masterCtx.close();
   await clientCtx.close();

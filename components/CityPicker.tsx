@@ -11,11 +11,13 @@ import { AuthShell } from "./AuthShell";
 
 type GeoStatus = "idle" | "locating" | "located" | "denied" | "unavailable";
 
-export default function CityPicker() {
+// initialCity: set when changing an existing city — preselect it and skip the
+// automatic geolocation prompt, since the person came here to choose by hand.
+export default function CityPicker({ initialCity }: { initialCity?: string }) {
   const [query, setQuery] = useState("");
-  const [autoLocate, setAutoLocate] = useState(true);
+  const [autoLocate, setAutoLocate] = useState(!initialCity);
   const [geoStatus, setGeoStatus] = useState<GeoStatus>("idle");
-  const [selectedCity, setSelectedCity] = useState<string | null>(null);
+  const [selectedCity, setSelectedCity] = useState<string | null>(initialCity ?? null);
   const [showSettingsHelp, setShowSettingsHelp] = useState(false);
 
   function detectLocation() {
@@ -96,14 +98,14 @@ export default function CityPicker() {
           checked={autoLocate}
           onChange={handleToggleChange}
         />
-        {geoStatus === "locating" && <p className="mt-2 text-xs text-ink-400">Определяем город...</p>}
+        {geoStatus === "locating" && <p className="mt-2 text-xs text-ink-500">Определяем город...</p>}
         {geoStatus === "denied" && !showSettingsHelp && (
-          <p className="mt-2 text-xs text-ink-400">
+          <p className="mt-2 text-xs text-ink-500">
             Доступ к геолокации отклонён — выберите город вручную.
           </p>
         )}
         {geoStatus === "unavailable" && (
-          <p className="mt-2 text-xs text-ink-400">
+          <p className="mt-2 text-xs text-ink-500">
             Не удалось определить местоположение — выберите город вручную.
           </p>
         )}
@@ -159,7 +161,7 @@ export default function CityPicker() {
           </li>
         ))}
         {filtered.length === 0 && (
-          <li className="px-4 py-6 text-center text-sm text-ink-400">Город не найден</li>
+          <li className="px-4 py-6 text-center text-sm text-ink-500">Город не найден</li>
         )}
       </ul>
 

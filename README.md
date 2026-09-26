@@ -23,9 +23,28 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-### Environments
+### Local database
 
-Production, Preview, and local dev use **separate Neon branches** — Vercel's `development`/`preview` env vars point at a `development` branch, `production` at its own. Local `.env.local` should use the `development` branch's connection strings (`vercel env pull` fetches the right ones automatically) so local runs — including the Playwright suite — never touch or pollute the production database.
+Develop against a **local Postgres**, never the production Neon branch — the same setup CI uses. With PostgreSQL installed (any 16+), a throwaway instance on port 5433 that won't touch an existing server:
+
+```bash
+initdb -D ~/.komekshi-pgdata -U postgres --auth=trust
+pg_ctl -D ~/.komekshi-pgdata -o "-p 5433" -l ~/.komekshi-pgdata/server.log start
+createdb -h localhost -p 5433 -U postgres komekshi
+```
+
+Then in `.env.local`:
+
+```
+DATABASE_URL="postgresql://postgres@localhost:5433/komekshi"
+DATABASE_URL_UNPOOLED="postgresql://postgres@localhost:5433/komekshi"
+```
+
+(Docker works just as well: `docker run -d -p 5433:5432 -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=komekshi postgres:16`.)
+
+A local database was chosen over a Neon dev branch after the dev branch silently expired (Neon child branches can carry an expiry date) — and local queries also make the e2e suite ~3× faster than over the network.
+
+Production uses its own Neon branch via Vercel's `production` env vars.
 
 ## Scripts
 

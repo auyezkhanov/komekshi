@@ -24,7 +24,11 @@
   --color-ink-900: #161b18;
 
   --color-warn-500: #e0a020;
+  /* Text on warn/danger tinted badges: -500 only reaches ~2:1 and ~3.8:1
+     there; these reach WCAG AA (5.1:1 / 5.2:1). */
+  --color-warn-700: #8a5d00;
   --color-danger-500: #d64545;
+  --color-danger-600: #b83232;
   --color-paper: #fbfaf7;
 }
 
@@ -55,7 +59,9 @@
   --color-ink-900: var(--color-ink-900);
 
   --color-warn-500: var(--color-warn-500);
+  --color-warn-700: var(--color-warn-700);
   --color-danger-500: var(--color-danger-500);
+  --color-danger-600: var(--color-danger-600);
   --color-paper: var(--color-paper);
 }
 
@@ -73,6 +79,13 @@ h1, h2, h3, h4 {
 
 ::selection {
   background: var(--color-brand-200);
+}
+
+/* Keep page content clear of the fixed phone tab bar (components/MobileTabBar). */
+@media (max-width: 639px) {
+  body:has([data-mobile-tabbar]) {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
 }
 
 @keyframes modal-fade {
