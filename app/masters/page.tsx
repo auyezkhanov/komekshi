@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { IconMapPin, IconUserSearch } from "@tabler/icons-react";
+import { IconMapPin, IconSpeakerphone, IconUserSearch } from "@tabler/icons-react";
 import MasterCard from "@/components/MasterCard";
 import MasterFilters from "@/components/MasterFilters";
 import { AppPage, BackLink, EmptyState, PageHeader, Section } from "@/components/Page";
+import { LinkButton } from "@/components/ui";
 import { getCategoryById } from "@/lib/categories";
 import { getCityById } from "@/lib/cities";
 import { listMastersByCategory } from "@/lib/masters";
@@ -60,6 +61,12 @@ export default async function MastersCatalogPage({
             )}
           </p>
         }
+        actions={
+          <LinkButton href={`/tasks/new?category=${categoryId}`} variant="ghost" size="sm">
+            <IconSpeakerphone size={16} stroke={2} />
+            Заявка для всех мастеров
+          </LinkButton>
+        }
       />
 
       <Section first>
@@ -89,8 +96,13 @@ export default async function MastersCatalogPage({
             <EmptyState
               icon={<IconUserSearch size={28} stroke={1.75} />}
               title={city ? `В городе ${city.name} пока нет мастеров этой категории` : "В этой категории пока нет мастеров"}
+              action={
+                <LinkButton href={`/tasks/new?category=${categoryId}`} size="sm">
+                  Описать задачу
+                </LinkButton>
+              }
             >
-              Загляните позже или посмотрите другие категории — мастера подключаются каждый день.
+              Опишите задачу — мастера, которые подключатся, увидят её и предложат цену.
             </EmptyState>
           )}
         </div>

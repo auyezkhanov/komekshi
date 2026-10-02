@@ -7,3 +7,5 @@ export const NAME_MAX = 60;
 export const BIO_MAX = 1000;
 export const COMMENT_MAX = 1000;
 export const BOOKING_NOTE_MAX = 500;
+export const OFFER_PITCH_MAX = 500;
+export const MESSAGE_MAX = 1000;

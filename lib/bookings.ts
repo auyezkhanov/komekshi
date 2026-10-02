@@ -1,7 +1,8 @@
 import { randomUUID } from "crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db } from "./db/client";
-import { bookings, masterPhotos, masterProfiles, reviews, users, type BookingStatus } from "./db/schema";
+import { bookings, masterPhotos, masterProfiles, messages, reviews, users, type BookingStatus } from "./db/schema";
 
 const ACTIVE_STATUSES: BookingStatus[] = ["pending", "accepted"];
 
@@ -15,6 +16,9 @@ export interface BookingWithClient {
   updatedAt: Date;
   clientId: string;
   clientPhone: string;
+  taskId: string | null;
+  price: number | null;
+  unread: number;
 }
 
 // One active (pending/accepted) booking per client→master pair — repeated
@@ -40,6 +44,15 @@ export async function createBooking(clientId: string, masterId: string, note: st
   return { id };
 }
 
+// Messages in a booking's chat sent by one side after the other side last opened it.
+function unreadFrom(sender: AnyPgColumn, readAt: AnyPgColumn) {
+  return sql<number>`(
+    select count(*)::int from ${messages}
+    where ${messages.bookingId} = ${bookings.id} and ${messages.senderId} = ${sender}
+      and (${readAt} is null or ${messages.createdAt} > ${readAt})
+  )`;
+}
+
 export async function listBookingsForMaster(masterId: string): Promise<BookingWithClient[]> {
   const rows = await db
     .select({
@@ -50,6 +63,9 @@ export async function listBookingsForMaster(masterId: string): Promise<BookingWi
       updatedAt: bookings.updatedAt,
       clientId: bookings.clientId,
       clientPhone: users.phone,
+      taskId: bookings.taskId,
+      price: bookings.price,
+      unread: unreadFrom(bookings.clientId, bookings.masterReadAt),
     })
     .from(bookings)
     .innerJoin(users, eq(users.id, bookings.clientId))
@@ -69,6 +85,9 @@ export interface BookingWithMaster {
   categoryId: string;
   note: string | null;
   hasReview: boolean;
+  taskId: string | null;
+  price: number | null;
+  unread: number;
 }
 
 export async function listBookingsForClient(clientId: string): Promise<BookingWithMaster[]> {
@@ -84,12 +103,16 @@ export async function listBookingsForClient(clientId: string): Promise<BookingWi
       masterAvatarId: masterPhotos.id,
       categoryId: masterProfiles.categoryId,
       reviewId: reviews.id,
+      taskId: bookings.taskId,
+      price: bookings.price,
+      unread: unreadFrom(bookings.masterId, bookings.clientReadAt),
     })
     .from(bookings)
     .innerJoin(masterProfiles, eq(masterProfiles.userId, bookings.masterId))
     .leftJoin(masterPhotos, and(eq(masterPhotos.masterId, bookings.masterId), eq(masterPhotos.kind, "avatar")))
     .leftJoin(reviews, eq(reviews.bookingId, bookings.id))
-    .where(eq(bookings.clientId, clientId))
+    // Responses to the client's open tasks are shown on the task page, not here.
+    .where(and(eq(bookings.clientId, clientId), notInArray(bookings.status, ["offered", "rejected"])))
     .orderBy(desc(bookings.createdAt));
   return rows.map(({ reviewId, ...rest }) => ({ ...rest, hasReview: reviewId != null }));
 }

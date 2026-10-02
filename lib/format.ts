@@ -29,3 +29,11 @@ export function plural(n: number, [one, few, many]: [string, string, string]): s
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
   return many;
 }
+
+// "14:05" for today's messages, "2 окт., 14:05" for older ones.
+export function formatChatTime(date: Date, now = new Date()): string {
+  const day = (d: Date) => d.toLocaleDateString("ru-RU", { timeZone: TIME_ZONE });
+  const time = date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
+  if (day(date) === day(now)) return time;
+  return `${date.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: TIME_ZONE })}, ${time}`;
+}

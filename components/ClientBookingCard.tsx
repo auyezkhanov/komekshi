@@ -3,7 +3,8 @@ import { updateBookingStatusAction } from "@/lib/actions";
 import { getCategoryById } from "@/lib/categories";
 import type { BookingStatus } from "@/lib/db/schema";
 import { BOOKING_STATUS_LABEL, BOOKING_STATUS_TONE } from "@/lib/bookingStatus";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatKzt } from "@/lib/format";
+import ChatLink from "./ChatLink";
 import Avatar from "./Avatar";
 import { Badge, Button } from "./ui";
 import ReviewForm from "./ReviewForm";
@@ -11,7 +12,9 @@ import ReviewForm from "./ReviewForm";
 // What happens next, from the client's side — the status badge alone doesn't
 // say whether they're supposed to wait, call, or do anything at all.
 const NEXT_STEP: Record<BookingStatus, string> = {
-  pending: "Мастер получил заявку — как только он её примет, он свяжется с вами по телефону.",
+  offered: "Мастер откликнулся на вашу заявку.",
+  rejected: "Вы выбрали другого мастера.",
+  pending: "Мастер получил заявку — как только он её примет, он свяжется с вами по телефону. Вопросы можно задать в чате.",
   accepted: "Мастер принял заявку и свяжется с вами, чтобы договориться о деталях.",
   completed: "Работа выполнена.",
   declined: "Мастер не смог взять заказ — попробуйте другого мастера из этой категории.",
@@ -28,6 +31,8 @@ export default function ClientBookingCard({
   note,
   createdAt,
   hasReview,
+  price,
+  unread,
 }: {
   id: string;
   status: BookingStatus;
@@ -38,7 +43,10 @@ export default function ClientBookingCard({
   note: string | null;
   createdAt: Date;
   hasReview: boolean;
+  price: number | null;
+  unread: number;
 }) {
+  const chatOpen = status === "pending" || status === "accepted";
   const category = getCategoryById(categoryId);
 
   return (
@@ -60,21 +68,25 @@ export default function ClientBookingCard({
                 </Badge>
               )}
               <Badge tone={BOOKING_STATUS_TONE[status]}>{BOOKING_STATUS_LABEL[status]}</Badge>
+              {price && <span className="text-sm font-semibold text-ink-800">{formatKzt(price)}</span>}
             </div>
             <p className="mt-1.5 text-xs text-ink-500">{formatDateTime(createdAt)}</p>
           </div>
         </div>
 
-        {status === "pending" && (
-          <form action={updateBookingStatusAction} className="shrink-0">
-            <input type="hidden" name="bookingId" value={id} />
-            <input type="hidden" name="nextStatus" value="cancelled" />
-            <input type="hidden" name="path" value="/bookings" />
-            <Button type="submit" variant="danger" size="sm">
-              Отменить
-            </Button>
-          </form>
-        )}
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {(chatOpen || unread > 0) && <ChatLink bookingId={id} unread={unread} />}
+          {status === "pending" && (
+            <form action={updateBookingStatusAction}>
+              <input type="hidden" name="bookingId" value={id} />
+              <input type="hidden" name="nextStatus" value="cancelled" />
+              <input type="hidden" name="path" value="/bookings" />
+              <Button type="submit" variant="danger" size="sm">
+                Отменить
+              </Button>
+            </form>
+          )}
+        </div>
       </div>
 
       {note && (

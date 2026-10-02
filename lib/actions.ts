@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { isValidPhone, normalizePhone } from "./phone";
 import { requestOtp, verifyOtp, type VerifyFailureReason } from "./otp";
 import {
@@ -20,7 +20,9 @@ import { getMasterProfile, saveMasterProfile } from "./masters";
 import { createBooking, updateBookingStatus } from "./bookings";
 import { submitReview, type SubmitReviewError } from "./reviews";
 import { BOOKING_STATUSES, type BookingStatus } from "./db/schema";
-import { BIO_MAX, BOOKING_NOTE_MAX, COMMENT_MAX, MAX_PRICE, NAME_MAX } from "./constants";
+import { BIO_MAX, BOOKING_NOTE_MAX, COMMENT_MAX, MAX_PRICE, MESSAGE_MAX, NAME_MAX, OFFER_PITCH_MAX } from "./constants";
+import { cancelTask, chooseOffer, createTask, MAX_OPEN_TASKS, respondToTask, type RespondError } from "./tasks";
+import { sendMessage } from "./chat";
 import { deletePhoto, MAX_WORK_PHOTOS, savePhoto, type SavePhotoError } from "./photos";
 import { PHOTO_KINDS, type PhotoKind } from "./db/schema";
 
@@ -353,4 +355,89 @@ export async function deletePhotoAction(formData: FormData): Promise<void> {
   await deletePhoto(String(formData.get("photoId") ?? ""), user.id);
   revalidatePath("/master/dashboard");
   revalidatePath(`/masters/${user.id}`);
+}
+
+// ── Open tasks ("заявка для всех") ─────────────────────────────────────
+
+export interface TaskFormState {
+  error?: string;
+}
+
+export async function createTaskAction(_prev: TaskFormState, formData: FormData): Promise<TaskFormState> {
+  const user = await requireUser();
+  const categoryId = String(formData.get("categoryId") ?? "");
+  const description = String(formData.get("description") ?? "").trim();
+  const budgetRaw = String(formData.get("budget") ?? "").replace(/\s/g, "");
+  const budget = budgetRaw ? Number(budgetRaw) : null;
+
+  if (!getCategoryById(categoryId)) return { error: "Выберите категорию услуги" };
+  if (!user.city) return { error: "Сначала выберите город" };
+  if (description.length < 10) return { error: "Опишите задачу подробнее (минимум 10 символов)" };
+  if (description.length > BOOKING_NOTE_MAX) return { error: `Описание слишком длинное (до ${BOOKING_NOTE_MAX} символов)` };
+  if (budget !== null && !(Number.isInteger(budget) && budget > 0 && budget <= MAX_PRICE)) {
+    return { error: "Бюджет — целое число в тенге, или оставьте поле пустым" };
+  }
+
+  const result = await createTask(user.id, { categoryId, city: user.city, description, budget });
+  if (!result.ok) return { error: `Можно держать открытыми до ${MAX_OPEN_TASKS} заявок — закройте одну из старых` };
+  redirect(`/tasks/${result.id}`);
+}
+
+const RESPOND_ERROR_MESSAGES: Record<RespondError, string> = {
+  not_found: "Заявка не найдена",
+  not_open: "Клиент уже выбрал мастера или закрыл заявку",
+  not_eligible: "Откликаться могут мастера этой категории из того же города",
+  already_responded: "Вы уже откликнулись на эту заявку",
+};
+
+export async function respondToTaskAction(_prev: TaskFormState, formData: FormData): Promise<TaskFormState> {
+  const user = await requireUser();
+  const taskId = String(formData.get("taskId") ?? "");
+  const price = Number(String(formData.get("price") ?? "").replace(/\s/g, ""));
+  const pitch = String(formData.get("pitch") ?? "").trim();
+
+  if (!(Number.isInteger(price) && price > 0 && price <= MAX_PRICE)) return { error: "Укажите цену целым числом в тенге" };
+  if (pitch.length < 5) return { error: "Напишите клиенту пару слов: как и когда сделаете" };
+  if (pitch.length > OFFER_PITCH_MAX) return { error: `Сообщение слишком длинное (до ${OFFER_PITCH_MAX} символов)` };
+
+  const result = await respondToTask(taskId, user.id, price, pitch);
+  if (!result.ok) return { error: RESPOND_ERROR_MESSAGES[result.reason] };
+  revalidatePath("/master/dashboard");
+  redirect(`/chat/${result.bookingId}`);
+}
+
+export async function chooseOfferAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const result = await chooseOffer(String(formData.get("bookingId") ?? ""), user.id);
+  if (!result.ok) return;
+  redirect("/bookings");
+}
+
+export async function cancelTaskAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  await cancelTask(String(formData.get("taskId") ?? ""), user.id);
+  redirect("/bookings");
+}
+
+// ── Chat ───────────────────────────────────────────────────────────────
+
+export interface ChatFormState {
+  error?: string;
+  // Bumped on every successful send so the client can clear the input.
+  sentAt?: number;
+}
+
+export async function sendMessageAction(_prev: ChatFormState, formData: FormData): Promise<ChatFormState> {
+  const user = await requireUser();
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const body = String(formData.get("body") ?? "").trim();
+  if (!body) return {};
+  if (body.length > MESSAGE_MAX) return { error: `Сообщение слишком длинное (до ${MESSAGE_MAX} символов)` };
+
+  const result = await sendMessage(bookingId, user.id, body);
+  if (!result.ok) {
+    return { error: result.reason === "closed" ? "Заявка закрыта — чат доступен только для чтения" : "Чат не найден" };
+  }
+  refresh();
+  return { sentAt: Date.now() };
 }

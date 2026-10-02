@@ -69,7 +69,45 @@ export const masterProfiles = pgTable(
   (table) => [index("master_profiles_category_idx").on(table.categoryId)]
 );
 
-export const BOOKING_STATUSES = ["pending", "accepted", "declined", "completed", "cancelled"] as const;
+// An open task ("заявка для всех"): the client describes the job once and
+// masters of that category in that city respond with a price. Each response
+// is a booking in status "offered"; choosing one turns it into an accepted
+// booking and the rest into "rejected". The client's phone is shown to a
+// master only once their booking leaves "offered" — no calls from everyone.
+export const TASK_STATUSES = ["open", "assigned", "cancelled"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: text("id").primaryKey(),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    categoryId: text("category_id").notNull(),
+    city: text("city").notNull(),
+    description: text("description").notNull(),
+    // Optional "готов заплатить до" — a hint for masters, not a contract.
+    budget: integer("budget"),
+    status: text("status").notNull().default("open").$type<TaskStatus>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("tasks_feed_idx").on(table.categoryId, table.city, table.status),
+    index("tasks_client_idx").on(table.clientId),
+  ]
+);
+
+export const BOOKING_STATUSES = [
+  "offered",
+  "pending",
+  "accepted",
+  "declined",
+  "rejected",
+  "completed",
+  "cancelled",
+] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 export const bookings = pgTable(
@@ -85,10 +123,39 @@ export const bookings = pgTable(
     status: text("status").notNull().default("pending").$type<BookingStatus>(),
     // What the client needs done, written when requesting the service.
     note: text("note"),
+    // Set when this booking is a master's response to an open task.
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "cascade" }),
+    // The master's quoted price in that response.
+    price: integer("price"),
+    // Chat read markers — unread = messages from the other side after these.
+    clientReadAt: timestamp("client_read_at", { withTimezone: true }),
+    masterReadAt: timestamp("master_read_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("bookings_master_idx").on(table.masterId), index("bookings_client_idx").on(table.clientId)]
+  (table) => [
+    index("bookings_master_idx").on(table.masterId),
+    index("bookings_client_idx").on(table.clientId),
+    // One response per master per task.
+    uniqueIndex("bookings_task_master_idx").on(table.taskId, table.masterId).where(sql`${table.taskId} is not null`),
+  ]
+);
+
+// Chat between the two sides of a booking (direct request or task response).
+export const messages = pgTable(
+  "messages",
+  {
+    id: text("id").primaryKey(),
+    bookingId: text("booking_id")
+      .notNull()
+      .references(() => bookings.id, { onDelete: "cascade" }),
+    senderId: text("sender_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("messages_booking_idx").on(table.bookingId, table.createdAt)]
 );
 
 export const reviews = pgTable(

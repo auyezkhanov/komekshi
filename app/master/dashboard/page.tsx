@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { IconEye, IconPencil, IconStarFilled, IconTrash } from "@tabler/icons-react";
+import Link from "next/link";
+import { IconChevronRight, IconEye, IconPencil, IconStarFilled, IconTrash } from "@tabler/icons-react";
 import Avatar from "@/components/Avatar";
 import BookingCard from "@/components/BookingCard";
 import PhotoUploader from "@/components/PhotoUploader";
@@ -9,10 +10,11 @@ import { deletePhotoAction } from "@/lib/actions";
 import { requireUser } from "@/lib/session";
 import { getMasterProfile } from "@/lib/masters";
 import { listBookingsForMaster } from "@/lib/bookings";
+import { listTaskFeedForMaster } from "@/lib/tasks";
 import { listPhotoIds, MAX_WORK_PHOTOS } from "@/lib/photos";
 import { photoUrl } from "@/lib/photoUrl";
 import { getCategoryById } from "@/lib/categories";
-import { formatKzt, plural } from "@/lib/format";
+import { formatDateTime, formatKzt, plural } from "@/lib/format";
 
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -29,12 +31,17 @@ export default async function MasterDashboardPage() {
   const profile = await getMasterProfile(user.id);
   if (!profile) redirect("/master/onboarding");
 
-  const [bookings, photos] = await Promise.all([listBookingsForMaster(user.id), listPhotoIds(user.id)]);
+  const [bookings, photos, feed] = await Promise.all([
+    listBookingsForMaster(user.id),
+    listPhotoIds(user.id),
+    profile.isDemo ? Promise.resolve([]) : listTaskFeedForMaster(profile),
+  ]);
   const category = getCategoryById(profile.categoryId);
   const rating = profile.ratingCount > 0 ? profile.ratingSum / profile.ratingCount : null;
   const pending = bookings.filter((b) => b.status === "pending");
   const active = bookings.filter((b) => b.status === "accepted");
-  const past = bookings.filter((b) => b.status === "completed" || b.status === "declined" || b.status === "cancelled");
+  const offered = bookings.filter((b) => b.status === "offered");
+  const past = bookings.filter((b) => ["completed", "declined", "rejected", "cancelled"].includes(b.status));
   const completedCount = bookings.filter((b) => b.status === "completed").length;
 
   return (
@@ -106,6 +113,51 @@ export default async function MasterDashboardPage() {
             ))}
           </div>
         </Section>
+
+        <Section
+          title="Заказы рядом"
+          count={feed.length}
+          description={`Заявки для всех мастеров категории в вашем городе. Откликнитесь с ценой — номер клиента откроется, если он выберет вас.`}
+        >
+          {feed.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-ink-200 bg-white p-5 text-sm text-ink-500">
+              Новых заявок пока нет — они появятся здесь, как только клиент опубликует задачу в вашей категории.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {feed.map((t) => (
+                <li key={t.id}>
+                  <Link
+                    href={`/tasks/${t.id}`}
+                    className="group flex items-center gap-4 rounded-2xl border border-ink-100 bg-white p-5 transition-colors hover:border-brand-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-ink-800">{t.description}</p>
+                      <p className="mt-2 text-xs text-ink-500">
+                        {t.budget ? <span className="font-semibold text-ink-800">до {formatKzt(t.budget)}</span> : "Бюджет не указан"}
+                        {" · "}
+                        {formatDateTime(t.createdAt)}
+                        {" · "}
+                        {t.offerCount > 0 ? `${t.offerCount} ${plural(t.offerCount, ["отклик", "отклика", "откликов"])}` : "откликов ещё нет"}
+                      </p>
+                    </div>
+                    <IconChevronRight size={20} stroke={2} className="shrink-0 text-ink-300 group-hover:text-brand-600" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        {offered.length > 0 && (
+          <Section title="Мои отклики" count={offered.length}>
+            <div className="flex flex-col gap-3">
+              {offered.map((b) => (
+                <BookingCard key={b.id} {...b} />
+              ))}
+            </div>
+          </Section>
+        )}
 
         {active.length > 0 && (
           <Section title="В работе" count={active.length}>

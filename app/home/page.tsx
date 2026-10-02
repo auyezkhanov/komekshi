@@ -1,4 +1,4 @@
-import { IconPlus } from "@tabler/icons-react";
+import { IconPlus, IconSpeakerphone } from "@tabler/icons-react";
 import CategoryBrowser from "@/components/CategoryBrowser";
 import MasterCard from "@/components/MasterCard";
 import { AppPage, PageHeader, Section } from "@/components/Page";
@@ -21,15 +21,19 @@ const FAQ = [
     a: "Ответственность за качество несёт сам мастер как самозанятый специалист. Отзыв, который вы оставите, виден всем будущим клиентам — это и есть его репутация.",
   },
   {
+    q: "Мастера увидят мой номер телефона?",
+    a: "Только тот мастер, которого вы выбрали. Пока вы сравниваете отклики, общение идёт во встроенном чате — никаких звонков от всех подряд.",
+  },
+  {
     q: "Нужно ли устанавливать приложение?",
     a: "Нет, Komekshi работает прямо в браузере — на телефоне и на компьютере.",
   },
 ];
 
 const STEPS = [
-  ["Выберите мастера", "Откройте категорию и сравните мастеров своего города по отзывам, фото работ и ценам."],
-  ["Отправьте заявку", "Коротко опишите задачу — мастер увидит её в своём кабинете и примет заказ."],
-  ["Договоритесь напрямую", "Мастер позвонит вам, чтобы обсудить детали и оплату — без посредников и комиссий."],
+  ["Опишите задачу", "Мастера вашего города предложат цену. Или выберите мастера сами — по отзывам, фото работ и ценам."],
+  ["Обсудите в чате", "Уточните детали и сроки во встроенном чате — ваш номер пока никому не виден."],
+  ["Выберите и договоритесь", "Номер получит только выбранный мастер. Оплата напрямую — без посредников и комиссий."],
 ];
 
 export default async function HomePage() {
@@ -57,6 +61,23 @@ export default async function HomePage() {
           Цены «от» — ориентир по рынку{city ? `, число мастеров — в городе ${city.name}` : ""}. Нажмите на категорию,
           чтобы увидеть мастеров.
         </p>
+
+        <Card className="mt-6 flex flex-col items-start gap-5 border-brand-100 bg-brand-50/60 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div className="flex gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
+              <IconSpeakerphone size={24} stroke={1.75} />
+            </span>
+            <div>
+              <p className="font-display text-xl font-bold text-ink-900">Не хотите выбирать сами?</p>
+              <p className="mt-1 max-w-md text-sm text-ink-600">
+                Опишите задачу — мастера{inCity} предложат свою цену. Номер увидит только тот, кого вы выберете.
+              </p>
+            </div>
+          </div>
+          <LinkButton href="/tasks/new" size="sm" className="shrink-0">
+            Описать задачу
+          </LinkButton>
+        </Card>
       </Section>
 
       {topMasters.length > 0 && (
