@@ -10,23 +10,39 @@ import {
   TextareaHTMLAttributes,
 } from "react";
 
-type ButtonVariant = "primary" | "ghost" | "danger";
+type ButtonVariant = "primary" | "ghost" | "outline" | "danger";
 
+// Every variant carries a 1px border (transparent where it isn't visible) so
+// buttons of different variants side by side are exactly the same height —
+// and match Input/Select, which are bordered too.
 const BUTTON_BASE =
-  "inline-flex items-center justify-center rounded-xl px-4 py-3.5 text-base font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
+  "inline-flex items-center justify-center gap-1.5 rounded-xl border font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 focus-visible:outline-brand-600",
-  ghost: "bg-ink-100 text-ink-800 hover:bg-ink-200 focus-visible:outline-ink-400",
-  danger: "bg-white text-danger-600 border border-danger-500/40 hover:bg-danger-500/5 focus-visible:outline-danger-500",
+  primary: "border-transparent bg-brand-600 text-white hover:bg-brand-700 focus-visible:outline-brand-600",
+  ghost: "border-transparent bg-ink-100 text-ink-800 hover:bg-ink-200 focus-visible:outline-ink-400",
+  outline: "border-ink-200 bg-white text-ink-800 hover:border-brand-400 hover:text-brand-700 focus-visible:outline-brand-600",
+  danger: "border-danger-500/40 bg-white text-danger-600 hover:bg-danger-500/5 focus-visible:outline-danger-500",
 };
+// md = form/primary actions, same 52px height as Input/Select.
+// sm = actions inside cards, page headers, toolbars (42px).
+const BUTTON_SIZES = {
+  md: "px-5 py-3.5 text-base",
+  sm: "px-4 py-2.5 text-sm",
+} as const;
+type ButtonSize = keyof typeof BUTTON_SIZES;
+
+function buttonClass(variant: ButtonVariant, size: ButtonSize, className: string) {
+  return `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`;
+}
 
 export function Button({
   variant = "primary",
+  size = "md",
   className = "",
   ref,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; ref?: Ref<HTMLButtonElement> }) {
-  return <button ref={ref} className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${className}`} {...props} />;
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize; ref?: Ref<HTMLButtonElement> }) {
+  return <button ref={ref} className={buttonClass(variant, size, className)} {...props} />;
 }
 
 // A navigation link styled identically to Button — use this instead of
@@ -34,10 +50,11 @@ export function Button({
 // <a> and a <button>) on one visual control.
 export function LinkButton({
   variant = "primary",
+  size = "md",
   className = "",
   ...props
-}: LinkProps & AnchorHTMLAttributes<HTMLAnchorElement> & { variant?: ButtonVariant }) {
-  return <Link className={`${BUTTON_BASE} ${BUTTON_VARIANTS[variant]} ${className}`} {...props} />;
+}: LinkProps & AnchorHTMLAttributes<HTMLAnchorElement> & { variant?: ButtonVariant; size?: ButtonSize }) {
+  return <Link className={buttonClass(variant, size, className)} {...props} />;
 }
 
 export function Label(props: LabelHTMLAttributes<HTMLLabelElement>) {
@@ -100,14 +117,4 @@ export function ErrorText({ children, id }: { children?: ReactNode; id?: string 
 
 export function Skeleton({ className = "" }: { className?: string }) {
   return <div aria-hidden className={`animate-pulse rounded-xl bg-ink-100 ${className}`} />;
-}
-
-// Page-level section heading with an optional counter, used across cabinets.
-export function SectionTitle({ children, count }: { children: ReactNode; count?: number }) {
-  return (
-    <h2 className="flex items-baseline gap-2 font-display text-xl font-bold text-ink-900">
-      {children}
-      {count !== undefined && count > 0 && <span className="text-base font-semibold text-brand-600">{count}</span>}
-    </h2>
-  );
 }

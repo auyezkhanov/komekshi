@@ -24,14 +24,16 @@ export default function MasterFilters({
   minRating?: string;
 }) {
   return (
-    <form className="mt-6 flex flex-wrap items-end gap-3" method="GET">
+    // Phones: the two selects side by side, full-width button below. Wider: one
+    // row. The button shares the selects' height so the row has one baseline.
+    <form className="grid grid-cols-2 items-end gap-3 sm:flex" method="GET">
       <input type="hidden" name="category" value={categoryId} />
 
       <div>
         <label htmlFor="maxPrice" className="mb-1.5 block text-xs font-medium text-ink-500">
           Цена
         </label>
-        <Select id="maxPrice" name="maxPrice" defaultValue={maxPrice ?? ""}>
+        <Select id="maxPrice" name="maxPrice" defaultValue={maxPrice ?? ""} className="w-full sm:w-48">
           {PRICE_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -44,7 +46,7 @@ export default function MasterFilters({
         <label htmlFor="minRating" className="mb-1.5 block text-xs font-medium text-ink-500">
           Рейтинг
         </label>
-        <Select id="minRating" name="minRating" defaultValue={minRating ?? ""}>
+        <Select id="minRating" name="minRating" defaultValue={minRating ?? ""} className="w-full sm:w-48">
           {RATING_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -53,7 +55,7 @@ export default function MasterFilters({
         </Select>
       </div>
 
-      <Button type="submit" variant="ghost" className="px-4 py-2.5 text-sm">
+      <Button type="submit" variant="ghost" className="col-span-2 sm:col-span-1">
         Показать
       </Button>
     </form>

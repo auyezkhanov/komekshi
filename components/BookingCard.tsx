@@ -22,7 +22,7 @@ function ActionForm({
       <input type="hidden" name="bookingId" value={bookingId} />
       <input type="hidden" name="nextStatus" value={nextStatus} />
       <input type="hidden" name="path" value="/master/dashboard" />
-      <Button type="submit" variant={variant} className="px-4 py-2 text-sm">
+      <Button type="submit" variant={variant} size="sm">
         {label}
       </Button>
     </form>

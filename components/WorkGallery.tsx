@@ -17,7 +17,7 @@ export default function WorkGallery({ photoIds, masterName }: { photoIds: string
             <button
               type="button"
               onClick={() => setOpenId(id)}
-              className="group block aspect-square w-full overflow-hidden rounded-xl bg-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+              className="group block aspect-[4/3] w-full overflow-hidden rounded-xl bg-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
               aria-label={`Открыть фото работы ${i + 1} из ${photoIds.length}`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- see Avatar.tsx */}

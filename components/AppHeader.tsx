@@ -64,7 +64,7 @@ export default async function AppHeader() {
                     Выйти из гостя
                   </button>
                 </form>
-                <LinkButton href="/auth" className="px-4 py-2 text-sm">
+                <LinkButton href="/auth" size="sm">
                   Войти
                 </LinkButton>
               </>

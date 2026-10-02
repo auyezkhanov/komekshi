@@ -70,7 +70,7 @@ export default function ClientBookingCard({
             <input type="hidden" name="bookingId" value={id} />
             <input type="hidden" name="nextStatus" value="cancelled" />
             <input type="hidden" name="path" value="/bookings" />
-            <Button type="submit" variant="danger" className="px-4 py-2 text-sm">
+            <Button type="submit" variant="danger" size="sm">
               Отменить
             </Button>
           </form>

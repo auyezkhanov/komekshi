@@ -22,10 +22,10 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
           Мы уже знаем о проблеме. Попробуйте ещё раз — обычно это помогает.
         </p>
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Button onClick={reset} className="px-5 py-2.5 text-sm">
+          <Button onClick={reset} size="sm">
             Попробовать снова
           </Button>
-          <LinkButton href="/home" variant="ghost" className="px-5 py-2.5 text-sm">
+          <LinkButton href="/home" variant="ghost" size="sm">
             На главную
           </LinkButton>
         </div>

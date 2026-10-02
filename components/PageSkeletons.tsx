@@ -2,14 +2,14 @@ import { Skeleton } from "./ui";
 
 // Route-level loading states: shown instantly on navigation while the server
 // component fetches, so a slow mobile connection never looks like a frozen tap.
-// AppHeader is rendered by each page (it needs the session), so the shell keeps
-// a same-height placeholder in its place to avoid a layout jump.
+// Mirrors components/Page.tsx (AppPage) spacing; the real AppHeader needs the
+// session, so a same-height placeholder stands in to avoid a layout jump.
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-paper" style={{ minHeight: "100svh" }} aria-busy="true" aria-label="Загрузка">
       <div className="h-[61px] border-b border-ink-100" />
-      <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">{children}</main>
+      <main className="mx-auto w-full max-w-6xl px-5 pb-16 pt-8 sm:px-8 sm:pb-20 sm:pt-12">{children}</main>
     </div>
   );
 }
@@ -17,8 +17,8 @@ function Shell({ children }: { children: React.ReactNode }) {
 export function CatalogSkeleton() {
   return (
     <Shell>
-      <Skeleton className="h-4 w-28" />
-      <div className="mt-4 flex items-center gap-3.5">
+      <Skeleton className="mb-5 h-4 w-28" />
+      <div className="flex items-center gap-4">
         <Skeleton className="h-14 w-14 rounded-2xl!" />
         <div className="space-y-2">
           <Skeleton className="h-8 w-56" />
@@ -48,8 +48,8 @@ export function CatalogSkeleton() {
 export function ProfileSkeleton() {
   return (
     <Shell>
-      <Skeleton className="h-4 w-28" />
-      <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px]">
+      <Skeleton className="mb-5 h-4 w-28" />
+      <div className="grid gap-x-6 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="rounded-2xl border border-ink-100 bg-white p-6 sm:p-8">
           <div className="flex items-center gap-5">
             <Skeleton className="h-28 w-28 rounded-full!" />

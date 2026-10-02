@@ -37,7 +37,7 @@ export default function ReviewForm({ bookingId, path }: { bookingId: string; pat
         className="mt-3"
       />
       <ErrorText>{state.error}</ErrorText>
-      <Button type="submit" disabled={pending} className="mt-3 px-4 py-2 text-sm">
+      <Button type="submit" disabled={pending} size="sm" className="mt-3">
         {pending ? "Отправляем..." : "Оставить отзыв"}
       </Button>
     </form>

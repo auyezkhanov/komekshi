@@ -1,14 +1,12 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  IconArrowLeft,
   IconCalendar,
   IconInfoCircle,
   IconMapPin,
   IconMessageCircle,
   IconStarFilled,
 } from "@tabler/icons-react";
-import AppHeader from "@/components/AppHeader";
+import { AppPage, BackLink, SectionHeading } from "@/components/Page";
 import Avatar from "@/components/Avatar";
 import WorkGallery from "@/components/WorkGallery";
 import { Badge, Button, Card, Label, LinkButton, Textarea } from "@/components/ui";
@@ -40,21 +38,11 @@ export default async function MasterProfilePage({ params }: { params: Promise<{ 
   const rating = profile.ratingCount > 0 ? profile.ratingSum / profile.ratingCount : null;
 
   return (
-    <div className="min-h-screen bg-paper" style={{ minHeight: "100svh" }}>
-      <AppHeader />
-      <main className="mx-auto max-w-4xl px-5 py-10 sm:px-8 sm:py-14">
-        {category && (
-          <Link
-            href={`/masters?category=${category.id}`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-500 hover:text-brand-700"
-          >
-            <IconArrowLeft size={16} stroke={2} />
-            {category.name}
-          </Link>
-        )}
+    <AppPage>
+        {category && <BackLink href={`/masters?category=${category.id}`}>{category.name}</BackLink>}
 
         {profile.isDemo && (
-          <div className="mt-4 flex gap-3 rounded-2xl border border-warn-500/40 bg-warn-500/10 p-4 text-sm text-ink-800">
+          <div className="mb-6 flex gap-3 rounded-2xl border border-warn-500/40 bg-warn-500/10 p-4 text-sm text-ink-800">
             <IconInfoCircle size={20} stroke={1.75} className="mt-0.5 shrink-0 text-warn-700" />
             <p>
               <span className="font-semibold">Демо-анкета.</span> Это пример того, как выглядит профиль мастера на
@@ -63,10 +51,10 @@ export default async function MasterProfilePage({ params }: { params: Promise<{ 
           </div>
         )}
 
-        <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_320px] lg:items-start">
+        <div className="grid gap-x-6 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
           {/* On phones this wrapper dissolves (display: contents) so the request card can
               sit right after the intro instead of below every photo and review. */}
-          <div className="contents lg:flex lg:flex-col lg:gap-6">
+          <div className="contents lg:flex lg:flex-col lg:gap-10">
             <Card className="order-1 p-6 sm:p-8 lg:order-none">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
                 <Avatar name={profile.name} photoId={photos.avatarId} size="xl" />
@@ -102,24 +90,20 @@ export default async function MasterProfilePage({ params }: { params: Promise<{ 
                 </div>
               </div>
 
-              <h2 className="mt-8 font-display text-lg font-bold text-ink-900">О себе</h2>
+              <h2 className="mt-6 border-t border-ink-100 pt-6 font-display text-lg font-bold text-ink-900">О себе</h2>
               <p className="mt-2 whitespace-pre-line text-base leading-relaxed text-ink-700">{profile.bio}</p>
             </Card>
 
             {photos.workIds.length > 0 && (
               <section className="order-3 lg:order-none">
-                <h2 className="font-display text-xl font-bold text-ink-900">Фото работ</h2>
-                <div className="mt-4">
-                  <WorkGallery photoIds={photos.workIds} masterName={profile.name} />
-                </div>
+                <SectionHeading count={photos.workIds.length}>Фото работ</SectionHeading>
+                <WorkGallery photoIds={photos.workIds} masterName={profile.name} />
               </section>
             )}
 
             <section className="order-4 lg:order-none">
-              <h2 className="font-display text-xl font-bold text-ink-900">
-                Отзывы {reviews.length > 0 && <span className="text-ink-500">({reviews.length})</span>}
-              </h2>
-              <div className="mt-4 flex flex-col gap-3">
+              <SectionHeading count={reviews.length}>Отзывы</SectionHeading>
+              <div className="flex flex-col gap-3">
                 {reviews.length === 0 && (
                   <div className="flex items-center gap-3 rounded-2xl border border-dashed border-ink-200 bg-white p-5 text-sm text-ink-500">
                     <IconMessageCircle size={22} stroke={1.75} className="shrink-0" />
@@ -143,7 +127,7 @@ export default async function MasterProfilePage({ params }: { params: Promise<{ 
           </div>
 
           {/* Price + request — sticky on desktop so it stays in reach while reading reviews. */}
-          <Card className="order-2 p-6 lg:sticky lg:top-24 lg:order-none">
+          <Card className="order-2 p-6 sm:p-8 lg:sticky lg:top-24 lg:order-none lg:p-6">
             <p className="text-sm text-ink-500">Стоимость услуг</p>
             <p className="mt-1 font-display text-2xl font-bold text-ink-900">
               {formatKzt(profile.priceFrom)} – {formatKzt(profile.priceTo)}
@@ -158,7 +142,7 @@ export default async function MasterProfilePage({ params }: { params: Promise<{ 
               ) : isSelf ? (
                 <div className="flex flex-col gap-3">
                   <p className="text-sm text-ink-500">Это ваш собственный профиль мастера.</p>
-                  <LinkButton href="/master/dashboard" variant="ghost" className="w-full py-2.5 text-sm">
+                  <LinkButton href="/master/dashboard" variant="ghost" size="sm" className="w-full">
                     Открыть кабинет
                   </LinkButton>
                 </div>
@@ -191,7 +175,6 @@ export default async function MasterProfilePage({ params }: { params: Promise<{ 
             </div>
           </Card>
         </div>
-      </main>
-    </div>
+    </AppPage>
   );
 }

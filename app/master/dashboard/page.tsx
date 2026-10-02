@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import { IconEye, IconPencil, IconStarFilled, IconTrash } from "@tabler/icons-react";
-import AppHeader from "@/components/AppHeader";
 import Avatar from "@/components/Avatar";
 import BookingCard from "@/components/BookingCard";
 import PhotoUploader from "@/components/PhotoUploader";
-import { Badge, Card, LinkButton, SectionTitle } from "@/components/ui";
+import { AppPage, PageHeader, Section } from "@/components/Page";
+import { Badge, Card, LinkButton } from "@/components/ui";
 import { deletePhotoAction } from "@/lib/actions";
 import { requireUser } from "@/lib/session";
 import { getMasterProfile } from "@/lib/masters";
@@ -14,14 +14,15 @@ import { photoUrl } from "@/lib/photoUrl";
 import { getCategoryById } from "@/lib/categories";
 import { formatKzt, plural } from "@/lib/format";
 
-function Stat({ label, value }: { label: string; value: string | number }) {
+function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-ink-100 bg-white px-4 py-3">
+    <div className="flex h-full flex-col rounded-2xl border border-ink-100 bg-white p-4">
       <p className="text-xs text-ink-500">{label}</p>
-      <p className="mt-0.5 font-display text-xl font-bold text-ink-900">{value}</p>
+      <div className="mt-1 font-display text-xl font-bold text-ink-900">{children}</div>
     </div>
   );
 }
+
 
 export default async function MasterDashboardPage() {
   const user = await requireUser();
@@ -37,63 +38,64 @@ export default async function MasterDashboardPage() {
   const completedCount = bookings.filter((b) => b.status === "completed").length;
 
   return (
-    <div className="min-h-screen bg-paper" style={{ minHeight: "100svh" }}>
-      <AppHeader />
-      <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            <Avatar name={profile.name} photoId={photos.avatarId} size="lg" />
-            <div className="min-w-0">
-              <p className="text-sm font-semibold uppercase tracking-wider text-brand-600">Кабинет мастера</p>
-              <h1 className="mt-1 font-display text-2xl font-bold text-ink-900 sm:text-3xl">{profile.name}</h1>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {category && (
-                  <Badge>
-                    <category.icon size={14} stroke={2} />
-                    {category.name}
-                  </Badge>
-                )}
-                <Badge tone="ink">
-                  {formatKzt(profile.priceFrom)} – {formatKzt(profile.priceTo)}
+    <AppPage>
+      {/* Cabinet column: wide enough for the 4 stats, narrow enough that
+          booking cards don't stretch across the whole screen. */}
+      <div className="max-w-4xl">
+        <PageHeader
+          leading={<Avatar name={profile.name} photoId={photos.avatarId} size="lg" />}
+          eyebrow="Кабинет мастера"
+          title={profile.name}
+          description={
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              {category && (
+                <Badge>
+                  <category.icon size={14} stroke={2} />
+                  {category.name}
                 </Badge>
-              </div>
+              )}
+              <Badge tone="ink">
+                {formatKzt(profile.priceFrom)} – {formatKzt(profile.priceTo)}
+              </Badge>
             </div>
-          </div>
-          <div className="flex gap-2">
-            <LinkButton href={`/masters/${user.id}`} variant="ghost" className="gap-1.5 px-4 py-2 text-sm">
-              <IconEye size={16} stroke={2} />
-              Как видят клиенты
-            </LinkButton>
-            <LinkButton href="/master/edit" variant="ghost" className="gap-1.5 px-4 py-2 text-sm">
-              <IconPencil size={16} stroke={2} />
-              Редактировать
-            </LinkButton>
-          </div>
-        </div>
+          }
+          actions={
+            <>
+              <LinkButton href={`/masters/${user.id}`} variant="ghost" size="sm">
+                <IconEye size={16} stroke={2} />
+                Как видят клиенты
+              </LinkButton>
+              <LinkButton href="/master/edit" variant="ghost" size="sm">
+                <IconPencil size={16} stroke={2} />
+                Редактировать
+              </LinkButton>
+            </>
+          }
+        />
 
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Новые заявки" value={pending.length} />
-          <Stat label="В работе" value={active.length} />
-          <Stat label="Выполнено" value={completedCount} />
-          <div className="rounded-2xl border border-ink-100 bg-white px-4 py-3">
-            <p className="text-xs text-ink-500">Рейтинг</p>
-            {rating ? (
-              <p className="mt-0.5 flex items-center gap-1.5 font-display text-xl font-bold text-ink-900">
-                <IconStarFilled size={18} className="text-warn-500" aria-hidden />
-                {rating.toFixed(1)}
-                <span className="text-sm font-medium text-ink-500">
-                  · {profile.ratingCount} {plural(profile.ratingCount, ["отзыв", "отзыва", "отзывов"])}
+        <Section first>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Stat label="Новые заявки">{pending.length}</Stat>
+            <Stat label="В работе">{active.length}</Stat>
+            <Stat label="Выполнено">{completedCount}</Stat>
+            <Stat label="Рейтинг">
+              {rating ? (
+                <span className="flex items-center gap-1.5">
+                  <IconStarFilled size={18} className="text-warn-500" aria-hidden />
+                  {rating.toFixed(1)}
+                  <span className="text-sm font-medium text-ink-500">
+                    · {profile.ratingCount} {plural(profile.ratingCount, ["отзыв", "отзыва", "отзывов"])}
+                  </span>
                 </span>
-              </p>
-            ) : (
-              <p className="mt-0.5 text-sm font-medium text-ink-500">Пока нет отзывов</p>
-            )}
+              ) : (
+                <span className="text-ink-300" title="Пока нет отзывов">—</span>
+              )}
+            </Stat>
           </div>
-        </div>
+        </Section>
 
-        <section className="mt-10">
-          <SectionTitle count={pending.length}>Новые заявки</SectionTitle>
-          <div className="mt-4 flex flex-col gap-3">
+        <Section title="Новые заявки" count={pending.length}>
+          <div className="flex flex-col gap-3">
             {pending.length === 0 && (
               <p className="rounded-2xl border border-dashed border-ink-200 bg-white p-5 text-sm text-ink-500">
                 Пока нет новых заявок. Профиль с фото и подробным описанием получает больше заявок.
@@ -103,28 +105,26 @@ export default async function MasterDashboardPage() {
               <BookingCard key={b.id} {...b} />
             ))}
           </div>
-        </section>
+        </Section>
 
         {active.length > 0 && (
-          <section className="mt-10">
-            <SectionTitle count={active.length}>В работе</SectionTitle>
-            <div className="mt-4 flex flex-col gap-3">
+          <Section title="В работе" count={active.length}>
+            <div className="flex flex-col gap-3">
               {active.map((b) => (
                 <BookingCard key={b.id} {...b} />
               ))}
             </div>
-          </section>
+          </Section>
         )}
 
-        <section className="mt-10">
-          <SectionTitle>Фото</SectionTitle>
-          <Card className="mt-4 p-5 sm:p-6">
-            <div className="flex flex-wrap items-center gap-4">
+        <Section title="Фото">
+          <Card className="p-6 sm:p-8">
+            <div className="flex flex-wrap items-center gap-5">
               <Avatar name={profile.name} photoId={photos.avatarId} size="lg" />
               <div>
                 <p className="font-semibold text-ink-900">Фото профиля</p>
-                <p className="mt-0.5 text-sm text-ink-500">Клиенты охотнее пишут мастерам с настоящим фото.</p>
-                <div className="mt-3">
+                <p className="mt-1 text-sm text-ink-500">Клиенты охотнее пишут мастерам с настоящим фото.</p>
+                <div className="mt-4">
                   <PhotoUploader kind="avatar" label={photos.avatarId ? "Заменить фото" : "Загрузить фото"} />
                 </div>
               </div>
@@ -137,7 +137,7 @@ export default async function MasterDashboardPage() {
                   {photos.workIds.length} из {MAX_WORK_PHOTOS}
                 </span>
               </p>
-              <p className="mt-0.5 text-sm text-ink-500">Покажите результат: до и после, готовые объекты.</p>
+              <p className="mt-1 text-sm text-ink-500">Покажите результат: до и после, готовые объекты.</p>
               {photos.workIds.length > 0 && (
                 <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-6">
                   {photos.workIds.map((id) => (
@@ -165,19 +165,18 @@ export default async function MasterDashboardPage() {
               )}
             </div>
           </Card>
-        </section>
+        </Section>
 
         {past.length > 0 && (
-          <section className="mt-10">
-            <SectionTitle>История</SectionTitle>
-            <div className="mt-4 flex flex-col gap-3">
+          <Section title="История">
+            <div className="flex flex-col gap-3">
               {past.map((b) => (
                 <BookingCard key={b.id} {...b} />
               ))}
             </div>
-          </section>
+          </Section>
         )}
-      </main>
-    </div>
+      </div>
+    </AppPage>
   );
 }

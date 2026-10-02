@@ -13,7 +13,7 @@ export default function NotFound() {
         <p className="mt-2 text-sm text-ink-500">
           Возможно, мастер удалил анкету или ссылка устарела. Найдите нужную услугу на главной.
         </p>
-        <LinkButton href="/home" className="mt-6 px-5 py-2.5 text-sm">
+        <LinkButton href="/home" size="sm" className="mt-6">
           На главную
         </LinkButton>
       </div>

@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useRef, useState } from "react";
 import { IconCamera, IconPhotoPlus } from "@tabler/icons-react";
 import { uploadPhotoAction, type PhotoUploadState } from "@/lib/actions";
-import { ErrorText } from "./ui";
+import { Button, ErrorText } from "./ui";
 
 const MAX_DIM = { avatar: 512, work: 1280 } as const;
 
@@ -67,15 +67,16 @@ export default function PhotoUploader({ kind, label }: { kind: "avatar" | "work"
         onChange={handleChange}
         disabled={busy}
       />
-      <button
+      <Button
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={busy}
-        className="inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-800 transition-colors hover:border-brand-400 hover:text-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-60"
+        variant="outline"
+        size="sm"
       >
         <Icon size={18} stroke={1.75} />
         {busy ? "Загружаем..." : label}
-      </button>
+      </Button>
       <ErrorText>{localError ?? state.error}</ErrorText>
     </div>
   );
